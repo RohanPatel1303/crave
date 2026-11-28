@@ -4,6 +4,7 @@ import 'package:api_client/testing.dart';
 import 'package:auth/auth.dart';
 import 'package:auth/testing.dart';
 import 'package:auth_feature/auth_feature.dart';
+import 'package:cart_feature/cart_feature.dart';
 import 'package:core/core.dart';
 import 'package:customer_app/app/app.dart';
 import 'package:customer_app/app/router.dart';
@@ -27,6 +28,7 @@ final _tokens = TokenSet(
 const _restaurantsBody = {
   'restaurants': [
     {'id': 'taqueria-sol', 'name': 'Taqueria Sol', 'cuisine': 'Mexican'},
+    {'id': 'pho-corner', 'name': 'Pho Corner', 'cuisine': 'Vietnamese'},
   ],
 };
 
@@ -50,11 +52,32 @@ const _menuBody = {
   ],
 };
 
+const _phoMenuBody = {
+  'restaurantId': 'pho-corner',
+  'currency': 'USD',
+  'categories': [
+    {
+      'id': 'soups',
+      'name': 'Soups',
+      'items': [
+        {
+          'id': 'pho-bo',
+          'name': 'Pho bo',
+          'description': 'Beef noodle soup',
+          'price': {'minorUnits': 1200, 'currency': 'USD'},
+          'available': true,
+        },
+      ],
+    },
+  ],
+};
+
 void main() {
   late FakeIdentityGateway gateway;
   late InMemoryTokenStore store;
   late FakeApiServer server;
   late AuthBloc authBloc;
+  late CartRepository cartRepository;
 
   setUp(() {
     gateway = FakeIdentityGateway();
@@ -63,6 +86,7 @@ void main() {
       (_, path) => switch (path) {
         '/restaurants' => const FakeResponse(200, _restaurantsBody),
         '/restaurants/taqueria-sol/menu' => const FakeResponse(200, _menuBody),
+        '/restaurants/pho-corner/menu' => const FakeResponse(200, _phoMenuBody),
         _ => const FakeResponse(200, {'id': 'u1', 'email': 'ada@x.test'}),
       },
     );
@@ -99,6 +123,9 @@ void main() {
     if (start) authBloc.add(const AuthStarted());
     final refreshListenable = StreamListenable(authBloc.stream);
     final database = inMemoryCraveDatabase();
+    cartRepository = CartRepository(cartDao: database.cartDao);
+    final cartBloc = CartBloc(repository: cartRepository)
+      ..add(const CartStarted());
     final router = createRouter(
       authBloc: authBloc,
       apiClient: server.client,
@@ -106,6 +133,7 @@ void main() {
         apiClient: server.client,
         menuDao: database.menuDao,
       ),
+      cartRepository: cartRepository,
       refreshListenable: refreshListenable,
       initialLocation: initialLocation,
     );
@@ -115,11 +143,17 @@ void main() {
       router.dispose();
       refreshListenable.dispose();
       unawaited(authBloc.close());
+      unawaited(cartBloc.close());
       unawaited(session.dispose());
       unawaited(database.close());
     });
     await tester.pumpWidget(
-      CraveApp(config: testConfig(flavor), authBloc: authBloc, router: router),
+      CraveApp(
+        config: testConfig(flavor),
+        authBloc: authBloc,
+        cartBloc: cartBloc,
+        router: router,
+      ),
     );
     // A spinner never settles, so the not-started case pumps one frame.
     if (start && settle) {
@@ -279,6 +313,163 @@ void main() {
     });
   });
 
+  group('cart', () {
+    setUp(() => store.tokens = _tokens);
+
+    /// The badge's count, as a screen reader reads it.
+    Finder badge(String label) => find.bySemanticsLabel(label);
+
+    /// Puts one taco from [restaurantId] in the cart.
+    Future<void> seedCart(WidgetTester tester, String restaurantId) async {
+      await tester.runAsync(
+        () => cartRepository.add(
+          restaurantId: restaurantId,
+          itemId: 'al-pastor',
+          name: 'Al pastor taco',
+          unitPrice: Money(450, currency: 'USD'),
+        ),
+      );
+    }
+
+    /// Opens the app at the list, puts a taco from each of [seed] in the
+    /// cart, then opens [restaurant]'s menu, waiting for [item] to show.
+    Future<void> openMenu(
+      WidgetTester tester,
+      String restaurant,
+      String item, {
+      List<String> seed = const [],
+    }) async {
+      await pumpApp(tester, initialLocation: Routes.restaurants);
+      for (final restaurantId in seed) {
+        await seedCart(tester, restaurantId);
+      }
+      await pumpUntilFound(tester, find.text(restaurant));
+      await tester.tap(find.text(restaurant));
+      await pumpUntilFound(tester, find.text(item));
+    }
+
+    Future<Cart?> storedCart(WidgetTester tester) =>
+        tester.runAsync<Cart?>(() => cartRepository.watchCart().first);
+
+    /// Lets the SnackBar's timer run out, so no timer is left pending.
+    Future<void> dismissSnackBar(WidgetTester tester) =>
+        tester.pump(const Duration(seconds: 3));
+
+    testWidgets('the list and menu show the cart badge, which opens the '
+        'cart', (tester) async {
+      await openMenu(tester, 'Taqueria Sol', 'Al pastor taco');
+      expect(badge('Cart, 0 items'), findsOneWidget);
+
+      await tester.tap(find.byType(CartBadge));
+      await pumpUntilFound(tester, find.text('Your cart is empty'));
+
+      expect(find.widgetWithText(AppBar, 'Cart'), findsOneWidget);
+      expect(find.byType(CartBadge), findsNothing);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Restaurants'), findsOneWidget);
+      expect(badge('Cart, 0 items'), findsOneWidget);
+    });
+
+    testWidgets('adding an item shows a SnackBar and updates the badge, and '
+        'the cart shows the item', (tester) async {
+      await openMenu(tester, 'Taqueria Sol', 'Al pastor taco');
+
+      await tester.tap(find.bySemanticsLabel('Add Al pastor taco to cart'));
+      await pumpUntilFound(tester, badge('Cart, 1 item'));
+
+      expect(find.text('Added Al pastor taco'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(CartBadge), matching: find.text('1')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.bySemanticsLabel('Add Al pastor taco to cart'));
+      await pumpUntilFound(tester, badge('Cart, 2 items'));
+      await dismissSnackBar(tester);
+
+      await tester.tap(find.byType(CartBadge));
+      await pumpUntilFound(tester, find.byType(CartPage));
+      await pumpUntilFound(tester, find.text('Al pastor taco'));
+      expect(find.text(r'$9.00'), findsWidgets);
+    });
+
+    testWidgets('adding from a second restaurant asks to start a new cart, '
+        'naming the first', (tester) async {
+      await openMenu(tester, 'Pho Corner', 'Pho bo', seed: ['taqueria-sol']);
+
+      await tester.tap(find.bySemanticsLabel('Add Pho bo to cart'));
+      await pumpUntilFound(tester, find.byType(AlertDialog));
+
+      expect(find.text('Start a new cart?'), findsOneWidget);
+      expect(
+        find.text(
+          'Your cart has items from Taqueria Sol. Starting a new cart '
+          'removes them.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Start new cart'), findsOneWidget);
+      expect(find.text('Added Pho bo'), findsNothing);
+    });
+
+    testWidgets('Cancel leaves the cart as it was', (tester) async {
+      await openMenu(tester, 'Pho Corner', 'Pho bo', seed: ['taqueria-sol']);
+      await tester.tap(find.bySemanticsLabel('Add Pho bo to cart'));
+      await pumpUntilFound(tester, find.byType(AlertDialog));
+
+      await tester.tap(find.text('Cancel'));
+      await pumpUntil(
+        tester,
+        () => find.byType(AlertDialog).evaluate().isEmpty,
+      );
+
+      final cart = await storedCart(tester);
+      expect(cart!.restaurantId, 'taqueria-sol');
+      expect(cart.lines.single.itemId, 'al-pastor');
+      expect(badge('Cart, 1 item'), findsOneWidget);
+    });
+
+    testWidgets('Start new cart replaces the cart with the new item', (
+      tester,
+    ) async {
+      await openMenu(
+        tester,
+        'Pho Corner',
+        'Pho bo',
+        seed: ['taqueria-sol', 'taqueria-sol'],
+      );
+      await pumpUntilFound(tester, badge('Cart, 2 items'));
+      await tester.tap(find.bySemanticsLabel('Add Pho bo to cart'));
+      await pumpUntilFound(tester, find.byType(AlertDialog));
+
+      await tester.tap(find.text('Start new cart'));
+      await pumpUntilFound(tester, badge('Cart, 1 item'));
+
+      expect(find.byType(AlertDialog), findsNothing);
+      final cart = await storedCart(tester);
+      expect(cart!.restaurantId, 'pho-corner');
+      expect(cart.lines.single.itemId, 'pho-bo');
+    });
+
+    testWidgets('a restaurant missing from the stored list is called '
+        '"another restaurant"', (tester) async {
+      await openMenu(tester, 'Pho Corner', 'Pho bo', seed: ['closed-place']);
+
+      await tester.tap(find.bySemanticsLabel('Add Pho bo to cart'));
+      await pumpUntilFound(tester, find.byType(AlertDialog));
+
+      expect(
+        find.textContaining('Your cart has items from another restaurant.'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('menuTitle', () {
     const restaurant = Restaurant(
       id: 'taqueria-sol',
@@ -320,6 +511,10 @@ void main() {
       (Unauthenticated(), menu, Routes.signIn),
       (Authenticated(), Routes.restaurants, null),
       (Authenticated(), menu, null),
+      // So is the cart.
+      (AuthUnknown(), Routes.cart, Routes.splash),
+      (Unauthenticated(), Routes.cart, Routes.signIn),
+      (Authenticated(), Routes.cart, null),
     ];
 
     for (final (auth, location, expected) in cases) {
