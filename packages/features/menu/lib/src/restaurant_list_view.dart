@@ -10,6 +10,7 @@ class RestaurantListView extends StatelessWidget {
     required this.state,
     required this.onRefresh,
     required this.onSelect,
+    this.actions = const [],
     super.key,
   });
 
@@ -22,11 +23,14 @@ class RestaurantListView extends StatelessWidget {
   /// Called with the restaurant the user tapped.
   final ValueChanged<Restaurant> onSelect;
 
+  /// Widgets at the end of the app bar, such as the app's cart button.
+  final List<Widget> actions;
+
   @override
   Widget build(BuildContext context) {
     final restaurants = state.data ?? const <Restaurant>[];
     return Scaffold(
-      appBar: AppBar(title: const Text('Restaurants')),
+      appBar: AppBar(title: const Text('Restaurants'), actions: actions),
       body: SyncedListBody(
         loaded: state.loaded,
         hasData: restaurants.isNotEmpty,

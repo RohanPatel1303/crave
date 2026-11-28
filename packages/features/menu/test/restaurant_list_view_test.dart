@@ -18,17 +18,35 @@ void main() {
 
   Future<void> pumpView(
     WidgetTester tester,
-    SyncedState<List<Restaurant>> state,
-  ) => tester.pumpWidget(
+    SyncedState<List<Restaurant>> state, {
+    List<Widget> actions = const [],
+  }) => tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
       home: RestaurantListView(
         state: state,
         onRefresh: () async => refreshCount++,
         onSelect: selected.add,
+        actions: actions,
       ),
     ),
   );
+
+  testWidgets('shows the actions in the app bar', (tester) async {
+    await pumpView(
+      tester,
+      const SyncedState(data: [_sol], loaded: true),
+      actions: [const Icon(Icons.shopping_cart_outlined)],
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.shopping_cart_outlined),
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('shows a spinner before the database emits', (tester) async {
     await pumpView(tester, const SyncedState());
