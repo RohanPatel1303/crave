@@ -9,10 +9,17 @@ import 'package:menu_feature/src/synced_state.dart';
 class RestaurantListPage extends StatelessWidget {
   /// Creates the page. [onSelect] is called with the restaurant the user
   /// tapped.
-  const RestaurantListPage({required this.onSelect, super.key});
+  const RestaurantListPage({
+    required this.onSelect,
+    this.actions = const [],
+    super.key,
+  });
 
   /// Called with the restaurant the user tapped.
   final ValueChanged<Restaurant> onSelect;
+
+  /// Widgets at the end of the app bar, such as the app's cart button.
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +32,7 @@ class RestaurantListPage extends StatelessWidget {
           return bloc.stream.firstWhere((state) => !state.refreshing);
         },
         onSelect: onSelect,
+        actions: actions,
       ),
     );
   }

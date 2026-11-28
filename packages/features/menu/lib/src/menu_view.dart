@@ -12,6 +12,8 @@ class MenuView extends StatelessWidget {
     required this.title,
     required this.state,
     required this.onRefresh,
+    this.onAddItem,
+    this.actions = const [],
     super.key,
   });
 
@@ -24,12 +26,19 @@ class MenuView extends StatelessWidget {
   /// Refreshes the menu.
   final Future<void> Function() onRefresh;
 
+  /// Called with the item whose Add button the user tapped. Only available
+  /// items have one, and when this is null no item does.
+  final void Function(MenuItem item)? onAddItem;
+
+  /// Widgets at the end of the app bar, such as the app's cart button.
+  final List<Widget> actions;
+
   @override
   Widget build(BuildContext context) {
     final menu = state.data;
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: actions),
       body: SyncedListBody(
         loaded: state.loaded,
         hasData: menu != null,
@@ -53,7 +62,8 @@ class MenuView extends StatelessWidget {
                 child: Text(category.name, style: textTheme.titleMedium),
               ),
             ),
-            for (final item in category.items) _MenuItemTile(item: item),
+            for (final item in category.items)
+              _MenuItemTile(item: item, onAdd: onAddItem),
           ],
         ],
       ),
@@ -67,16 +77,18 @@ String _staleNotice(DateTime fetchedAt) {
 }
 
 class _MenuItemTile extends StatelessWidget {
-  const _MenuItemTile({required this.item});
+  const _MenuItemTile({required this.item, required this.onAdd});
 
   final MenuItem item;
+  final void Function(MenuItem item)? onAdd;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final onAdd = this.onAdd;
     // Merged so a screen reader reads the item, its price and "Sold out"
     // together.
-    return MergeSemantics(
+    final tile = MergeSemantics(
       child: ListTile(
         textColor: item.available ? null : theme.disabledColor,
         title: Text(item.name),
@@ -91,6 +103,20 @@ class _MenuItemTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (onAdd == null || !item.available) return tile;
+    // Outside the merged tile, so the button keeps its own label and tap.
+    return Row(
+      children: [
+        Expanded(child: tile),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: Spacing.sm),
+          child: IconButton(
+            icon: Icon(Icons.add, semanticLabel: 'Add ${item.name} to cart'),
+            onPressed: () => onAdd(item),
+          ),
+        ),
+      ],
     );
   }
 }

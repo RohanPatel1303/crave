@@ -68,6 +68,21 @@ The repository owns mapping between these shapes and preserves server display
 order. It converts stored minor-unit prices and currency codes into `Money`,
 which belongs to `core`.
 
+## Adding to the cart and app bar actions
+
+This package doesn't know about the cart. `MenuPage` and `MenuView` take an
+optional `onAddItem(MenuItem item)`. When it is set, each available item
+shows an Add icon button that a screen reader reads as "Add Al pastor taco to
+cart". Sold-out items show none. When it is null, no item has a button. The
+button sits outside the item's merged semantics, so it stays a separate
+button.
+
+`MenuPage`, `MenuView`, `RestaurantListPage` and `RestaurantListView` also
+take `actions`, shown at the end of the app bar, and empty by default. The
+app passes the cart's `CartBadge` there and handles `onAddItem` with
+`CartRepository.add`, so `menu_feature` never depends on `cart_feature`
+([ADR 0005](../../../docs/adr/0005-layered-package-dependencies.md)).
+
 ## Testing
 
 Repository tests use `inMemoryCraveDatabase()` from
@@ -89,4 +104,8 @@ cancelling the database subscription on `close()`.
 
 Widget tests pump only `RestaurantListView` and `MenuView`, with hand-built
 `SyncedState` values, so they need no BLoC, database, or server. The pages
-only connect a view to its BLoC with `BlocBuilder`.
+only connect a view to its BLoC with `BlocBuilder`. The `MenuView` tests
+check that tapping Add calls `onAddItem` with that item, that a sold-out item
+has no button, that a null `onAddItem` shows none, and that the button's
+label is separate from the item's. Both views' tests check that `actions`
+appear in the app bar.

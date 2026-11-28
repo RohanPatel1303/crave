@@ -44,17 +44,101 @@ void main() {
 
   setUp(() => refreshCount = 0);
 
-  Future<void> pumpView(WidgetTester tester, SyncedState<Menu> state) =>
-      tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: MenuView(
-            title: 'Taqueria Sol',
-            state: state,
-            onRefresh: () async => refreshCount++,
-          ),
-        ),
+  Future<void> pumpView(
+    WidgetTester tester,
+    SyncedState<Menu> state, {
+    void Function(MenuItem item)? onAddItem,
+    List<Widget> actions = const [],
+  }) => tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light,
+      home: MenuView(
+        title: 'Taqueria Sol',
+        state: state,
+        onRefresh: () async => refreshCount++,
+        onAddItem: onAddItem,
+        actions: actions,
+      ),
+    ),
+  );
+
+  final pastor = _menu.categories.first.items.single;
+
+  group('Add buttons', () {
+    late List<MenuItem> added;
+
+    setUp(() => added = []);
+
+    testWidgets('tapping Add calls onAddItem with that item', (tester) async {
+      await pumpView(
+        tester,
+        SyncedState(data: _menu, loaded: true),
+        onAddItem: added.add,
       );
+
+      await tester.tap(find.bySemanticsLabel('Add Al pastor taco to cart'));
+
+      expect(added, [pastor]);
+    });
+
+    testWidgets('a sold-out item has no Add button', (tester) async {
+      await pumpView(
+        tester,
+        SyncedState(data: _menu, loaded: true),
+        onAddItem: added.add,
+      );
+
+      expect(find.bySemanticsLabel('Add Elote to cart'), findsNothing);
+      expect(find.widgetWithIcon(IconButton, Icons.add), findsOneWidget);
+      // Tapping the sold-out row adds nothing.
+      await tester.tap(find.text('Elote'));
+      expect(added, isEmpty);
+    });
+
+    testWidgets('with onAddItem null, no item has an Add button', (
+      tester,
+    ) async {
+      await pumpView(tester, SyncedState(data: _menu, loaded: true));
+
+      expect(find.byType(IconButton), findsNothing);
+      expect(find.byIcon(Icons.add), findsNothing);
+    });
+
+    testWidgets('a screen reader reads Add as its own button, apart from the '
+        'item', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpView(
+        tester,
+        SyncedState(data: _menu, loaded: true),
+        onAddItem: added.add,
+      );
+
+      expect(
+        find.semantics.byLabel('Add Al pastor taco to cart').evaluate().single,
+        isSemantics(isButton: true, isEnabled: true),
+      );
+      final itemLabel = tester.getSemantics(find.text('Al pastor taco')).label;
+      expect(itemLabel, contains(r'$4.50'));
+      expect(itemLabel, isNot(contains('Add')));
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('shows the actions in the app bar', (tester) async {
+    await pumpView(
+      tester,
+      SyncedState(data: _menu, loaded: true),
+      actions: [const Icon(Icons.shopping_cart_outlined)],
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.shopping_cart_outlined),
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('shows the title', (tester) async {
     await pumpView(tester, SyncedState(data: _menu, loaded: true));
