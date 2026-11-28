@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:auth_feature/auth_feature.dart';
+import 'package:cart_feature/cart_feature.dart';
 import 'package:core/core.dart';
 import 'package:customer_app/app/app.dart';
 import 'package:customer_app/app/router.dart';
@@ -35,8 +36,9 @@ Future<void> configureDependencies({
   );
 
   // GetIt disposes in reverse order: the router, then the listenable that
-  // refreshes it, then the bloc that feeds the listenable, then the session,
-  // and the database last, after everything that might still read it.
+  // refreshes it, then the bloc that feeds the listenable, then the cart
+  // bloc, then the session, and the database last, after everything that
+  // might still read it.
   getIt
     ..registerSingleton<AppConfig>(config)
     ..registerSingleton<AppLogger>(logger)
@@ -62,6 +64,15 @@ Future<void> configureDependencies({
         menuDao: getIt<CraveDatabase>().menuDao,
       ),
     )
+    ..registerSingleton<CartRepository>(
+      CartRepository(cartDao: getIt<CraveDatabase>().cartDao),
+    )
+    // One cart bloc for the whole app, started once, so every screen shows
+    // the same cart.
+    ..registerSingleton<CartBloc>(
+      CartBloc(repository: getIt<CartRepository>())..add(const CartStarted()),
+      dispose: (bloc) => bloc.close(),
+    )
     ..registerSingleton<AuthBloc>(
       AuthBloc(session: session)..add(const AuthStarted()),
       dispose: (bloc) => bloc.close(),
@@ -75,6 +86,7 @@ Future<void> configureDependencies({
         authBloc: getIt<AuthBloc>(),
         apiClient: getIt<ApiClient>(),
         menuRepository: getIt<MenuRepository>(),
+        cartRepository: getIt<CartRepository>(),
         refreshListenable: getIt<StreamListenable>(),
       ),
       dispose: (router) => router.dispose(),
@@ -86,6 +98,7 @@ Future<void> configureDependencies({
 CraveApp createApp() => CraveApp(
   config: getIt<AppConfig>(),
   authBloc: getIt<AuthBloc>(),
+  cartBloc: getIt<CartBloc>(),
   router: getIt<GoRouter>(),
 );
 

@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:auth_feature/auth_feature.dart';
+import 'package:cart_feature/cart_feature.dart';
 import 'package:core/core.dart';
 import 'package:customer_app/app/app_bloc_observer.dart';
 import 'package:customer_app/app/di.dart';
@@ -69,6 +70,42 @@ void main() {
       expect(getIt.isRegistered<MenuRepository>(), isTrue);
     });
 
+    test('registers the cart repository and one cart bloc', () async {
+      await configure();
+
+      expect(getIt.isRegistered<CartRepository>(), isTrue);
+      expect(getIt<CartBloc>(), same(getIt<CartBloc>()));
+    });
+
+    test('starts the cart bloc once, which loads the empty cart', () async {
+      await configure();
+      final bloc = getIt<CartBloc>();
+
+      final state = bloc.state.loaded ? bloc.state : await bloc.stream.first;
+
+      expect(state, const CartState(loaded: true));
+    });
+
+    test('the cart bloc reads the cart in the registered database', () async {
+      await configure();
+      final bloc = getIt<CartBloc>();
+      if (!bloc.state.loaded) await bloc.stream.first;
+
+      await getIt<CartRepository>().add(
+        restaurantId: 'taqueria-sol',
+        itemId: 'al-pastor',
+        name: 'Al pastor taco',
+        unitPrice: Money(450, currency: 'USD'),
+      );
+      final state = await bloc.stream.firstWhere((s) => s.cart != null);
+
+      expect(state.cart!.itemCount, 1);
+      expect(
+        await getIt<CraveDatabase>().cartDao.watchLines().first,
+        hasLength(1),
+      );
+    });
+
     test('starts the auth bloc, which finds no stored session', () async {
       await configure();
       final bloc = getIt<AuthBloc>();
@@ -87,15 +124,17 @@ void main() {
 
       expect(app.config, same(config));
       expect(app.authBloc, same(getIt<AuthBloc>()));
+      expect(app.cartBloc, same(getIt<CartBloc>()));
       expect(app.router, same(getIt<GoRouter>()));
     });
 
     test('resetting disposes the router and its listenable and closes the '
-        'auth bloc', () async {
+        'auth and cart blocs', () async {
       await configure();
       final router = getIt<GoRouter>();
       final listenable = getIt<StreamListenable>();
       final bloc = getIt<AuthBloc>();
+      final cartBloc = getIt<CartBloc>();
 
       await resetDependencies();
 
@@ -109,6 +148,7 @@ void main() {
         throwsFlutterError,
       );
       expect(bloc.isClosed, isTrue);
+      expect(cartBloc.isClosed, isTrue);
     });
 
     test('resetting closes the database', () async {
