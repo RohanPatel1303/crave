@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:local_store/src/cart_dao.dart';
 import 'package:local_store/src/crave_database.steps.dart';
 import 'package:local_store/src/menu_dao.dart';
+import 'package:local_store/src/outbox_dao.dart';
 import 'package:local_store/src/tables.dart';
 
 part 'crave_database.g.dart';
@@ -20,7 +21,18 @@ part 'crave_database.g.dart';
 )
 class CraveDatabase extends _$CraveDatabase {
   /// Opens the database on [executor].
-  CraveDatabase(super.executor);
+  ///
+  /// [now] is the clock the outbox uses, and defaults to [DateTime.now].
+  CraveDatabase(super.executor, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
+
+  /// The outbox of requests waiting to be sent.
+  ///
+  /// It is built here rather than listed in `daos`, because it needs the
+  /// clock.
+  late final OutboxDao outboxDao = OutboxDao(this, now: _now);
 
   /// The current schema version. Bump it with a migration for every change.
   @override

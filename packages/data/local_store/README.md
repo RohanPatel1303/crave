@@ -1,14 +1,15 @@
 # Local store
 
 This package owns the customer app's on-device database: restaurant and menu
-data, and the cart, stored with [drift](https://pub.dev/packages/drift) on SQLite, so screens
+data, the cart, and an outbox of requests waiting to be sent, stored with [drift](https://pub.dev/packages/drift) on SQLite, so screens
 can render from local data and refresh it from the API. See
 [ADR 0010](../../../docs/adr/0010-local-database-with-drift.md) for why drift
 was chosen.
 
 ## What it contains
 
-- **`CraveDatabase`:** the drift database. It takes a `QueryExecutor` and
+- **`CraveDatabase`:** the drift database. It takes a `QueryExecutor` and an
+  optional `now` clock for the outbox, which defaults to `DateTime.now`, and
   turns on SQLite foreign keys every time it opens.
 - **Menu tables:** `Restaurants`, `Menus`, `MenuCategories` and `MenuItems`.
   Each list keeps the server's order in a `position` column. Deleting a
@@ -41,13 +42,31 @@ was chosen.
     throws an `ArgumentError` below 0 or above 99.
   - `clear()` empties the cart, and `replaceWith(line)` clears it and adds
     one line in one transaction, so watchers never see an empty cart.
+- **`OutboxEntries` table:** requests waiting to be sent or retried, such as
+  `place_order`, with a JSON `payload` and a unique `idempotencyKey`. Write an
+  entry in the same transaction as the local change it reports, so if the
+  transaction fails, neither is kept.
+- **`OutboxDao`:** reads and writes the outbox using the plain `OutboxEntry`
+  and `NewOutboxEntry` classes, reading the time from the database's `now`.
+  - `enqueue(entry)` adds an entry with a new v4 UUID as its idempotency key,
+    due now.
+  - `nextDue()` returns the oldest entry that is not dead and whose
+    `nextAttemptAt` is at or before now, or `null`.
+  - `markSent(id)` deletes the entry. `markRetry(id, nextAttemptAt:, error:)`
+    keeps the key and adds 1 to `attempts` in SQL. `markDead(id, error:)`
+    stops retries, so the entry is never due again.
+  - `watchPendingCount()` emits the number of entries that are not dead, and
+    `watchDead()` emits the dead entries oldest first.
+  - Times are stored in whole seconds, so tests should use a clock that
+    starts on a whole second and moves in whole seconds.
 - **`package:local_store/testing.dart`:** `inMemoryCraveDatabase()` opens an
   empty database in memory, so tests in other packages need not import drift.
-  Close it in `tearDown`. Import this library only from tests.
+  It takes the same optional `now` clock. Close it in `tearDown`. Import this
+  library only from tests.
 
 ## Dependencies
 
-This is a layer 1 data package. It depends only on `drift` and `meta`.
+This is a layer 1 data package. It depends only on `drift`, `meta` and `uuid`.
 Dependencies point one way: feature packages may depend on this package, never
 the reverse, so this package knows nothing about Bloc or UI.
 
