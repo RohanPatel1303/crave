@@ -68,8 +68,8 @@ void main() {
     await insertItem(restaurantId, 'mains', 'curry');
   }
 
-  test('has schema version 2', () {
-    expect(db.schemaVersion, 2);
+  test('has schema version 3', () {
+    expect(db.schemaVersion, 3);
   });
 
   test('enables foreign keys when opened', () async {
