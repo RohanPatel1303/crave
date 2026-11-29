@@ -137,3 +137,35 @@ class MenuItems extends Table {
         'REFERENCES menu_categories (restaurant_id, id) ON DELETE CASCADE',
   ];
 }
+
+///OutBox table . The request that need to be retried because of 5XX
+///or 429
+@DataClassName('OutboxRow')
+class OutboxEntries extends Table {
+  /// Outbox row 's ID
+  IntColumn get id => integer().autoIncrement()();
+
+  /// Names the request
+  TextColumn get kind => text()();
+
+  /// Json Body of the request
+  TextColumn get payload => text()();
+
+  /// Idempotency  Key
+  TextColumn get idempotencyKey => text().unique()();
+
+  /// Attempts taken
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+
+  /// Next attempt time
+  DateTimeColumn get nextAttemptAt => dateTime()();
+
+  /// dead or alive
+  BoolColumn get dead => boolean().withDefault(const Constant(false))();
+
+  /// What is the last error message
+  TextColumn get lastError => text().nullable()();
+
+  /// When the request was created
+  DateTimeColumn get createdAt => dateTime()();
+}

@@ -8,7 +8,14 @@ part 'crave_database.g.dart';
 
 /// The customer app's on-device database.
 @DriftDatabase(
-  tables: [Restaurants, Menus, MenuCategories, MenuItems, CartLines],
+  tables: [
+    Restaurants,
+    Menus,
+    MenuCategories,
+    MenuItems,
+    CartLines,
+    OutboxEntries,
+  ],
   daos: [MenuDao, CartDao],
 )
 class CraveDatabase extends _$CraveDatabase {
@@ -17,7 +24,7 @@ class CraveDatabase extends _$CraveDatabase {
 
   /// The current schema version. Bump it with a migration for every change.
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   /// Enables foreign keys on every connection, so deletes cascade.
   @override
@@ -28,6 +35,9 @@ class CraveDatabase extends _$CraveDatabase {
     onUpgrade: stepByStep(
       from1To2: (m, schema) async {
         await m.createTable(schema.cartLines);
+      },
+      from2To3: (m, schema) async {
+        await m.createTable(schema.outboxEntries);
       },
     ),
   );
