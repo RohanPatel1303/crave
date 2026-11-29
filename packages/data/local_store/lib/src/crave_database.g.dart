@@ -2314,31 +2314,32 @@ class $OutboxEntriesTable extends OutboxEntries
 }
 
 class OutboxRow extends DataClass implements Insertable<OutboxRow> {
-  /// Outbox row 's ID
+  /// The local ID, which also orders entries oldest first.
   final int id;
 
-  /// Names the request
+  /// The name of the request, such as `place_order`.
   final String kind;
 
-  /// Json Body of the request
+  /// The request's JSON body.
   final String payload;
 
-  /// Idempotency  Key
+  /// Sent with every attempt, so the server applies the request at most once.
   final String idempotencyKey;
 
-  /// Attempts taken
+  /// The number of failed attempts so far.
   final int attempts;
 
-  /// Next attempt time
+  /// The earliest time the entry may be sent again.
   final DateTime nextAttemptAt;
 
-  /// dead or alive
+  /// Whether retries have stopped for good, such as after the server
+  /// rejected the request.
   final bool dead;
 
-  /// What is the last error message
+  /// The error from the most recent failed attempt, if any.
   final String? lastError;
 
-  /// When the request was created
+  /// When the entry was enqueued.
   final DateTime createdAt;
   const OutboxRow({
     required this.id,
