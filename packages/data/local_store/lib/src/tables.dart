@@ -137,3 +137,38 @@ class MenuItems extends Table {
         'REFERENCES menu_categories (restaurant_id, id) ON DELETE CASCADE',
   ];
 }
+
+/// Requests waiting to be sent to the server, oldest first.
+///
+/// An entry is written in the same transaction as the local change it
+/// reports, and deleted once the server accepts it.
+@DataClassName('OutboxRow')
+class OutboxEntries extends Table {
+  /// The local ID, which also orders entries oldest first.
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The name of the request, such as `place_order`.
+  TextColumn get kind => text()();
+
+  /// The request's JSON body.
+  TextColumn get payload => text()();
+
+  /// Sent with every attempt, so the server applies the request at most once.
+  TextColumn get idempotencyKey => text().unique()();
+
+  /// The number of failed attempts so far.
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+
+  /// The earliest time the entry may be sent again.
+  DateTimeColumn get nextAttemptAt => dateTime()();
+
+  /// Whether retries have stopped for good, such as after the server
+  /// rejected the request.
+  BoolColumn get dead => boolean().withDefault(const Constant(false))();
+
+  /// The error from the most recent failed attempt, if any.
+  TextColumn get lastError => text().nullable()();
+
+  /// When the entry was enqueued.
+  DateTimeColumn get createdAt => dateTime()();
+}
