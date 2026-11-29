@@ -138,34 +138,37 @@ class MenuItems extends Table {
   ];
 }
 
-///OutBox table . The request that need to be retried because of 5XX
-///or 429
+/// Requests waiting to be sent to the server, oldest first.
+///
+/// An entry is written in the same transaction as the local change it
+/// reports, and deleted once the server accepts it.
 @DataClassName('OutboxRow')
 class OutboxEntries extends Table {
-  /// Outbox row 's ID
+  /// The local ID, which also orders entries oldest first.
   IntColumn get id => integer().autoIncrement()();
 
-  /// Names the request
+  /// The name of the request, such as `place_order`.
   TextColumn get kind => text()();
 
-  /// Json Body of the request
+  /// The request's JSON body.
   TextColumn get payload => text()();
 
-  /// Idempotency  Key
+  /// Sent with every attempt, so the server applies the request at most once.
   TextColumn get idempotencyKey => text().unique()();
 
-  /// Attempts taken
+  /// The number of failed attempts so far.
   IntColumn get attempts => integer().withDefault(const Constant(0))();
 
-  /// Next attempt time
+  /// The earliest time the entry may be sent again.
   DateTimeColumn get nextAttemptAt => dateTime()();
 
-  /// dead or alive
+  /// Whether retries have stopped for good, such as after the server
+  /// rejected the request.
   BoolColumn get dead => boolean().withDefault(const Constant(false))();
 
-  /// What is the last error message
+  /// The error from the most recent failed attempt, if any.
   TextColumn get lastError => text().nullable()();
 
-  /// When the request was created
+  /// When the entry was enqueued.
   DateTimeColumn get createdAt => dateTime()();
 }
