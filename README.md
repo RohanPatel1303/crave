@@ -46,6 +46,7 @@ dependency layers.
 | 0009 | Token storage and refresh | [Read](docs/adr/0009-token-storage-and-refresh.md) |
 | 0010 | Local database with drift | [Read](docs/adr/0010-local-database-with-drift.md) |
 | 0011 | Offline-first reads (accepted) | [Read](docs/adr/0011-offline-first-reads.md) |
+| 0012 | Writes through an outbox | [Read](docs/adr/0012-writes-through-an-outbox.md) |
 
 ## Getting started
 
