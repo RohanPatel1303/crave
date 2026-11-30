@@ -59,6 +59,22 @@ was chosen.
     `watchDead()` emits the dead entries oldest first.
   - Times are stored in whole seconds, so tests should use a clock that
     starts on a whole second and moves in whole seconds.
+- **`OutboxProcessor`:** sends due entries one at a time, oldest first, through
+  an `OutboxSender` the app passes in, so this package needs no `api_client`.
+  The sender returns a `SendOutcome`:
+  - `Sent` calls `markSent` and moves on to the next entry.
+  - `Rejected(reason)` calls `markDead` and moves on.
+  - `RetryLater(reason)` calls `markRetry` with a backoff, or `markDead` once
+    the entry has failed `maxAttempts` times (20 by default), then stops the
+    drain, because the network is probably down. A sender that throws counts
+    as `RetryLater`, and only the error's type is stored.
+  - The delay before retry `n`, counting from 0, is a random whole number of
+    seconds from 0 up to `min(maxDelay, baseDelay × 2ⁿ)`, which defaults to
+    2 seconds doubling up to 5 minutes. Pass a seeded `Random` in tests.
+  - Calling `drain()` while a drain is running returns the running drain's
+    future, so each entry is sent once.
+  - Reasons become `lastError`, so they hold only the failure type and status
+    code, never headers, tokens, or a response body.
 - **`package:local_store/testing.dart`:** `inMemoryCraveDatabase()` opens an
   empty database in memory, so tests in other packages need not import drift.
   It takes the same optional `now` clock. Close it in `tearDown`. Import this
