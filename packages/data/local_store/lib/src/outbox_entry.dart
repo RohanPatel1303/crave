@@ -75,7 +75,15 @@ final class OutboxEntry {
 @immutable
 final class NewOutboxEntry {
   /// Creates a new outbox entry.
-  const NewOutboxEntry({required this.kind, required this.payload});
+  ///
+  /// Pass [idempotencyKey] when the request already has an identity the
+  /// server should see, such as an order's ID. Leave it null to have
+  /// `OutboxDao.enqueue` make a new v4 UUID.
+  const NewOutboxEntry({
+    required this.kind,
+    required this.payload,
+    this.idempotencyKey,
+  });
 
   /// The name of the request, such as `place_order`.
   final String kind;
@@ -83,12 +91,20 @@ final class NewOutboxEntry {
   /// The request's JSON body.
   final String payload;
 
-  @override
-  bool operator ==(Object other) =>
-      other is NewOutboxEntry && other.kind == kind && other.payload == payload;
+  /// The key to send with every attempt, or null to have one made.
+  ///
+  /// It must be unique across the outbox.
+  final String? idempotencyKey;
 
   @override
-  int get hashCode => Object.hash(kind, payload);
+  bool operator ==(Object other) =>
+      other is NewOutboxEntry &&
+      other.kind == kind &&
+      other.payload == payload &&
+      other.idempotencyKey == idempotencyKey;
+
+  @override
+  int get hashCode => Object.hash(kind, payload, idempotencyKey);
 
   /// Leaves out [payload], which may hold the user's details.
   @override

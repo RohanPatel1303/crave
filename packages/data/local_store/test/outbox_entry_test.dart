@@ -39,8 +39,14 @@ void main() {
   });
 
   group('NewOutboxEntry', () {
-    NewOutboxEntry entry({String payload = '{"order":1}'}) =>
-        NewOutboxEntry(kind: 'place_order', payload: payload);
+    NewOutboxEntry entry({
+      String payload = '{"order":1}',
+      String? idempotencyKey,
+    }) => NewOutboxEntry(
+      kind: 'place_order',
+      payload: payload,
+      idempotencyKey: idempotencyKey,
+    );
 
     test('entries with the same fields are equal and share a hash code', () {
       expect(entry(), entry());
@@ -49,6 +55,21 @@ void main() {
 
     test('entries with different payloads are not equal', () {
       expect(entry(), isNot(entry(payload: '{"order":2}')));
+    });
+
+    test('the idempotency key is null unless given', () {
+      expect(entry().idempotencyKey, isNull);
+      expect(entry(idempotencyKey: 'k1').idempotencyKey, 'k1');
+    });
+
+    test('entries with different idempotency keys are not equal', () {
+      expect(entry(idempotencyKey: 'k1'), entry(idempotencyKey: 'k1'));
+      expect(
+        entry(idempotencyKey: 'k1').hashCode,
+        entry(idempotencyKey: 'k1').hashCode,
+      );
+      expect(entry(idempotencyKey: 'k1'), isNot(entry(idempotencyKey: 'k2')));
+      expect(entry(idempotencyKey: 'k1'), isNot(entry()));
     });
 
     test('toString names the kind and leaves out the payload', () {
