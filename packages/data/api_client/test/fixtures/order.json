@@ -1,0 +1,15 @@
+{
+  "id": "ord_8f3a...",
+  "restaurantId": "taqueria-sol",
+  "status": "confirmed",
+  "lines": [
+    {
+      "itemId": "al-pastor",
+      "name": "Al pastor taco",
+      "quantity": 2,
+      "unitPrice": { "minorUnits": 450, "currency": "USD" }
+    }
+  ],
+  "total": { "minorUnits": 900, "currency": "USD" },
+  "createdAt": "2026-11-30T23:15:00Z"
+}
