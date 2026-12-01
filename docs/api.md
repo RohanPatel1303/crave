@@ -15,6 +15,7 @@ Authorization: Bearer <access token>
 | `GET /me` | bearer token |
 | `GET /restaurants` | bearer token |
 | `GET /restaurants/{restaurantId}/menu` | bearer token |
+| `POST /orders` | bearer token |
 | everything else | bearer token |
 
 New routes are protected by default because they are mounted after the
@@ -99,6 +100,76 @@ An ID that is syntactically valid but does not identify a restaurant returns
 `404` with code `NOT_FOUND`. A malformed ID returns `400` with code
 `VALIDATION`.
 
+### `POST /orders`
+
+Places an order. The request must carry an `Idempotency-Key` header whose
+value is a UUID:
+
+```http
+POST /orders
+Authorization: Bearer <access token>
+Idempotency-Key: 6f1c2a4e-9b7d-4e3a-8c51-2d0f7a9e4b13
+Content-Type: application/json
+```
+
+```json
+{
+  "restaurantId": "taqueria-sol",
+  "lines": [{ "itemId": "al-pastor", "quantity": 2 }]
+}
+```
+
+The client sends only item IDs and quantities. The server takes each line's
+name and unit price from the restaurant's menu and computes the total.
+
+A placed order returns `201 Created`:
+
+```json
+{
+  "id": "ord_8f3a...",
+  "restaurantId": "taqueria-sol",
+  "status": "confirmed",
+  "lines": [
+    {
+      "itemId": "al-pastor",
+      "name": "Al pastor taco",
+      "quantity": 2,
+      "unitPrice": { "minorUnits": 450, "currency": "USD" }
+    }
+  ],
+  "total": { "minorUnits": 900, "currency": "USD" },
+  "createdAt": "2026-11-30T23:15:00Z"
+}
+```
+
+`createdAt` is an ISO 8601 timestamp in UTC.
+
+#### Idempotency
+
+The server stores each `Idempotency-Key` with the user who sent it and the
+response it returned, and keeps it for 48 hours. Within that time:
+
+- A repeat with the same key and the same body returns the first response
+  and does not place another order. Clients can therefore resend a request
+  whose response was lost.
+- A repeat with the same key and a different body returns `409` with code
+  `CONFLICT`.
+
+Generate a key once per order and send the same key on every attempt. See
+[ADR 0012](adr/0012-writes-through-an-outbox.md).
+
+#### Errors
+
+| Problem | HTTP | Code |
+| --- | ---: | --- |
+| Missing or malformed `Idempotency-Key` | 400 | `VALIDATION` |
+| `lines` is empty | 400 | `VALIDATION` |
+| A `quantity` outside 1 to 99 | 400 | `VALIDATION` |
+| The same `itemId` in more than one line | 400 | `VALIDATION` |
+| Unknown `restaurantId` or `itemId` | 422 | `VALIDATION` |
+| An item is sold out | 409 | `CONFLICT` |
+| A reused key with a different body | 409 | `CONFLICT` |
+
 ## Errors
 
 Successful responses keep their endpoint-specific JSON shape. Error responses
@@ -120,7 +191,7 @@ not returned to clients.
 
 | Code | HTTP | Dart failure |
 | --- | ---: | --- |
-| `VALIDATION` | 400 | `ValidationFailure` |
+| `VALIDATION` | 400, 422 | `ValidationFailure` |
 | `UNAUTHORIZED` | 401 | `UnauthorizedFailure` |
 | `NOT_FOUND` | 404 | `ServerFailure` |
 | `CONFLICT` | 409 | `ConflictFailure` |
