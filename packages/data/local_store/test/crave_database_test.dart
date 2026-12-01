@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:local_store/src/crave_database.dart';
 import 'package:test/test.dart';
@@ -68,8 +68,8 @@ void main() {
     await insertItem(restaurantId, 'mains', 'curry');
   }
 
-  test('has schema version 3', () {
-    expect(db.schemaVersion, 3);
+  test('has schema version 4', () {
+    expect(db.schemaVersion, 4);
   });
 
   test('enables foreign keys when opened', () async {
@@ -204,5 +204,57 @@ void main() {
           ),
       throwsA(isA<InvalidDataException>()),
     );
+  });
+
+  group('orders', () {
+    OrdersCompanion order({
+      String id = '6f1c2a4e-9b7d-4e3a-8c51-2d0f7a9e4b13',
+      String status = 'pending',
+      String currency = 'USD',
+    }) => OrdersCompanion.insert(
+      id: id,
+      restaurantId: 'r1',
+      itemCount: 3,
+      totalMinorUnits: 1350,
+      currency: currency,
+      status: status,
+      placedAt: DateTime.utc(2026, 12),
+    );
+
+    for (final status in ['pending', 'confirmed', 'failed']) {
+      test('accepts the status $status', () async {
+        await db.into(db.orders).insert(order(status: status));
+
+        final row = await db.select(db.orders).getSingle();
+        expect(row.status, status);
+        expect(row.serverOrderId, isNull);
+        expect(row.failureReason, isNull);
+      });
+    }
+
+    for (final status in ['shipped', 'Pending', '']) {
+      test('rejects the status "$status"', () async {
+        await expectLater(
+          db.into(db.orders).insert(order(status: status)),
+          throwsA(isA<SqliteException>()),
+        );
+      });
+    }
+
+    test('rejects a currency code that is not three letters', () async {
+      await expectLater(
+        db.into(db.orders).insert(order(currency: 'US')),
+        throwsA(isA<InvalidDataException>()),
+      );
+    });
+
+    test('rejects a second order with the same id', () async {
+      await db.into(db.orders).insert(order());
+
+      await expectLater(
+        db.into(db.orders).insert(order()),
+        throwsA(isA<SqliteException>()),
+      );
+    });
   });
 }

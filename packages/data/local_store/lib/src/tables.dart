@@ -172,3 +172,49 @@ class OutboxEntries extends Table {
   /// When the entry was enqueued.
   DateTimeColumn get createdAt => dateTime()();
 }
+
+/// Orders the user has placed, newest last.
+///
+/// An order is written as `pending` when it is placed, in the same
+/// transaction as its outbox entry. It becomes `confirmed` with the server's
+/// order ID and total, or `failed` with a reason.
+@DataClassName('OrderRow')
+class Orders extends Table {
+  /// The order's UUID, made on the device when it is placed.
+  TextColumn get id => text()();
+
+  /// The restaurant the order was placed with.
+  TextColumn get restaurantId => text()();
+
+  /// The number of items in the order, counting quantities.
+  IntColumn get itemCount => integer()();
+
+  /// The total in the currency's minor units.
+  ///
+  /// It is the cart's total when the order is placed, and the server's total
+  /// once the order is confirmed.
+  IntColumn get totalMinorUnits => integer()();
+
+  /// The ISO 4217 currency code for [totalMinorUnits].
+  TextColumn get currency => text().withLength(min: 3, max: 3)();
+
+  /// `pending`, `confirmed`, or `failed`.
+  TextColumn get status => text()();
+
+  /// The server's order ID, once the order is confirmed.
+  TextColumn get serverOrderId => text().nullable()();
+
+  /// Why the order failed, such as the failure type and status code.
+  TextColumn get failureReason => text().nullable()();
+
+  /// When the user placed the order.
+  DateTimeColumn get placedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (status IN ('pending', 'confirmed', 'failed'))",
+  ];
+}

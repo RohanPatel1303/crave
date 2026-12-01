@@ -16,6 +16,7 @@ part 'crave_database.g.dart';
     MenuItems,
     CartLines,
     OutboxEntries,
+    Orders,
   ],
   daos: [MenuDao, CartDao],
 )
@@ -36,7 +37,7 @@ class CraveDatabase extends _$CraveDatabase {
 
   /// The current schema version. Bump it with a migration for every change.
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   /// Enables foreign keys on every connection, so deletes cascade.
   @override
@@ -50,6 +51,9 @@ class CraveDatabase extends _$CraveDatabase {
       },
       from2To3: (m, schema) async {
         await m.createTable(schema.outboxEntries);
+      },
+      from3To4: (m, schema) async {
+        await m.createTable(schema.orders);
       },
     ),
   );
