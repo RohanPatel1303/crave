@@ -20,14 +20,19 @@ class OutboxDao extends DatabaseAccessor<CraveDatabase> with _$OutboxDaoMixin {
 
   static const _uuid = Uuid();
 
-  /// Adds [entry] with a new v4 UUID as its idempotency key, due now.
+  /// Adds [entry], due now.
+  ///
+  /// Its idempotency key is `entry.idempotencyKey` when given, or a new v4
+  /// UUID otherwise. A key already in the outbox throws a
+  /// `SqliteException`, so call this inside the transaction that writes the
+  /// local change, and both roll back.
   Future<void> enqueue(NewOutboxEntry entry) async {
     final now = _now();
     await into(outboxEntries).insert(
       OutboxEntriesCompanion.insert(
         kind: entry.kind,
         payload: entry.payload,
-        idempotencyKey: _uuid.v4(),
+        idempotencyKey: entry.idempotencyKey ?? _uuid.v4(),
         nextAttemptAt: now,
         createdAt: now,
       ),

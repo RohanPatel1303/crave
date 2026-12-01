@@ -73,6 +73,62 @@ void main() {
     );
   });
 
+  test('enqueue uses the idempotency key it is given', () async {
+    const key = '6f1c2a4e-9b7d-4e3a-8c51-2d0f7a9e4b13';
+
+    await dao.enqueue(
+      const NewOutboxEntry(
+        kind: 'place_order',
+        payload: '{"order":1}',
+        idempotencyKey: key,
+      ),
+    );
+
+    final entry = (await dao.nextDue())!;
+    expect(entry.idempotencyKey, key);
+    expect(entry.kind, 'place_order');
+
+    await dao.markRetry(entry.id, nextAttemptAt: now, error: 'HTTP 503');
+    expect((await dao.nextDue())!.idempotencyKey, key);
+  });
+
+  test('enqueue without a key makes a new v4 UUID for each entry', () async {
+    await dao.enqueue(_order);
+    final first = (await dao.nextDue())!;
+    await dao.markSent(first.id);
+    await dao.enqueue(_order);
+    final second = (await dao.nextDue())!;
+
+    final uuidV4 = RegExp(
+      '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-'
+      r'[0-9a-f]{12}$',
+    );
+    expect(first.idempotencyKey, matches(uuidV4));
+    expect(second.idempotencyKey, matches(uuidV4));
+    expect(second.idempotencyKey, isNot(first.idempotencyKey));
+  });
+
+  test('a key already in the outbox is refused, and the transaction rolls '
+      'back', () async {
+    const withKey = NewOutboxEntry(
+      kind: 'place_order',
+      payload: '{"order":1}',
+      idempotencyKey: 'order-1',
+    );
+    await dao.enqueue(withKey);
+
+    await expectLater(
+      db.transaction(() async {
+        await db.cartDao.addOne(_curry);
+        await dao.enqueue(withKey);
+      }),
+      throwsA(isA<SqliteException>()),
+    );
+
+    expect(await db.cartDao.watchLines().first, isEmpty);
+    expect(await dao.watchPendingCount().first, 1);
+  });
+
   test('an entry retried until a later time is not due now, and is due once '
       'the clock reaches it', () async {
     await dao.enqueue(_order);

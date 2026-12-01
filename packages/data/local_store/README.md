@@ -55,8 +55,9 @@ was chosen.
   confirmed. It was added in schema version 4.
 - **`OutboxDao`:** reads and writes the outbox using the plain `OutboxEntry`
   and `NewOutboxEntry` classes, reading the time from the database's `now`.
-  - `enqueue(entry)` adds an entry with a new v4 UUID as its idempotency key,
-    due now.
+  - `enqueue(entry)` adds an entry, due now. Its idempotency key is
+    `entry.idempotencyKey` when given, such as an order's ID, or a new v4 UUID
+    otherwise. A key already in the outbox throws a `SqliteException`.
   - `nextDue()` returns the oldest entry that is not dead and whose
     `nextAttemptAt` is at or before now, or `null`.
   - `markSent(id)` deletes the entry. `markRetry(id, nextAttemptAt:, error:)`
