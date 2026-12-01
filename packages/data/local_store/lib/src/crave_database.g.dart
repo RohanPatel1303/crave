@@ -2634,6 +2634,613 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxRow> {
   }
 }
 
+class $OrdersTable extends Orders with TableInfo<$OrdersTable, OrderRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OrdersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _restaurantIdMeta = const VerificationMeta(
+    'restaurantId',
+  );
+  @override
+  late final GeneratedColumn<String> restaurantId = GeneratedColumn<String>(
+    'restaurant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemCountMeta = const VerificationMeta(
+    'itemCount',
+  );
+  @override
+  late final GeneratedColumn<int> itemCount = GeneratedColumn<int>(
+    'item_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _totalMinorUnitsMeta = const VerificationMeta(
+    'totalMinorUnits',
+  );
+  @override
+  late final GeneratedColumn<int> totalMinorUnits = GeneratedColumn<int>(
+    'total_minor_units',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 3,
+      maxTextLength: 3,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _serverOrderIdMeta = const VerificationMeta(
+    'serverOrderId',
+  );
+  @override
+  late final GeneratedColumn<String> serverOrderId = GeneratedColumn<String>(
+    'server_order_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _failureReasonMeta = const VerificationMeta(
+    'failureReason',
+  );
+  @override
+  late final GeneratedColumn<String> failureReason = GeneratedColumn<String>(
+    'failure_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _placedAtMeta = const VerificationMeta(
+    'placedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> placedAt = GeneratedColumn<DateTime>(
+    'placed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    restaurantId,
+    itemCount,
+    totalMinorUnits,
+    currency,
+    status,
+    serverOrderId,
+    failureReason,
+    placedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'orders';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OrderRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('restaurant_id')) {
+      context.handle(
+        _restaurantIdMeta,
+        restaurantId.isAcceptableOrUnknown(
+          data['restaurant_id']!,
+          _restaurantIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_restaurantIdMeta);
+    }
+    if (data.containsKey('item_count')) {
+      context.handle(
+        _itemCountMeta,
+        itemCount.isAcceptableOrUnknown(data['item_count']!, _itemCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemCountMeta);
+    }
+    if (data.containsKey('total_minor_units')) {
+      context.handle(
+        _totalMinorUnitsMeta,
+        totalMinorUnits.isAcceptableOrUnknown(
+          data['total_minor_units']!,
+          _totalMinorUnitsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_totalMinorUnitsMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('server_order_id')) {
+      context.handle(
+        _serverOrderIdMeta,
+        serverOrderId.isAcceptableOrUnknown(
+          data['server_order_id']!,
+          _serverOrderIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('failure_reason')) {
+      context.handle(
+        _failureReasonMeta,
+        failureReason.isAcceptableOrUnknown(
+          data['failure_reason']!,
+          _failureReasonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placed_at')) {
+      context.handle(
+        _placedAtMeta,
+        placedAt.isAcceptableOrUnknown(data['placed_at']!, _placedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_placedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OrderRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OrderRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      restaurantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}restaurant_id'],
+      )!,
+      itemCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item_count'],
+      )!,
+      totalMinorUnits: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_minor_units'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      serverOrderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_order_id'],
+      ),
+      failureReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}failure_reason'],
+      ),
+      placedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}placed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $OrdersTable createAlias(String alias) {
+    return $OrdersTable(attachedDatabase, alias);
+  }
+}
+
+class OrderRow extends DataClass implements Insertable<OrderRow> {
+  /// The order's UUID, made on the device when it is placed.
+  final String id;
+
+  /// The restaurant the order was placed with.
+  final String restaurantId;
+
+  /// The number of items in the order, counting quantities.
+  final int itemCount;
+
+  /// The total in the currency's minor units.
+  ///
+  /// It is the cart's total when the order is placed, and the server's total
+  /// once the order is confirmed.
+  final int totalMinorUnits;
+
+  /// The ISO 4217 currency code for [totalMinorUnits].
+  final String currency;
+
+  /// `pending`, `confirmed`, or `failed`.
+  final String status;
+
+  /// The server's order ID, once the order is confirmed.
+  final String? serverOrderId;
+
+  /// Why the order failed, such as the failure type and status code.
+  final String? failureReason;
+
+  /// When the user placed the order.
+  final DateTime placedAt;
+  const OrderRow({
+    required this.id,
+    required this.restaurantId,
+    required this.itemCount,
+    required this.totalMinorUnits,
+    required this.currency,
+    required this.status,
+    this.serverOrderId,
+    this.failureReason,
+    required this.placedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['restaurant_id'] = Variable<String>(restaurantId);
+    map['item_count'] = Variable<int>(itemCount);
+    map['total_minor_units'] = Variable<int>(totalMinorUnits);
+    map['currency'] = Variable<String>(currency);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || serverOrderId != null) {
+      map['server_order_id'] = Variable<String>(serverOrderId);
+    }
+    if (!nullToAbsent || failureReason != null) {
+      map['failure_reason'] = Variable<String>(failureReason);
+    }
+    map['placed_at'] = Variable<DateTime>(placedAt);
+    return map;
+  }
+
+  OrdersCompanion toCompanion(bool nullToAbsent) {
+    return OrdersCompanion(
+      id: Value(id),
+      restaurantId: Value(restaurantId),
+      itemCount: Value(itemCount),
+      totalMinorUnits: Value(totalMinorUnits),
+      currency: Value(currency),
+      status: Value(status),
+      serverOrderId: serverOrderId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverOrderId),
+      failureReason: failureReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(failureReason),
+      placedAt: Value(placedAt),
+    );
+  }
+
+  factory OrderRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OrderRow(
+      id: serializer.fromJson<String>(json['id']),
+      restaurantId: serializer.fromJson<String>(json['restaurantId']),
+      itemCount: serializer.fromJson<int>(json['itemCount']),
+      totalMinorUnits: serializer.fromJson<int>(json['totalMinorUnits']),
+      currency: serializer.fromJson<String>(json['currency']),
+      status: serializer.fromJson<String>(json['status']),
+      serverOrderId: serializer.fromJson<String?>(json['serverOrderId']),
+      failureReason: serializer.fromJson<String?>(json['failureReason']),
+      placedAt: serializer.fromJson<DateTime>(json['placedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'restaurantId': serializer.toJson<String>(restaurantId),
+      'itemCount': serializer.toJson<int>(itemCount),
+      'totalMinorUnits': serializer.toJson<int>(totalMinorUnits),
+      'currency': serializer.toJson<String>(currency),
+      'status': serializer.toJson<String>(status),
+      'serverOrderId': serializer.toJson<String?>(serverOrderId),
+      'failureReason': serializer.toJson<String?>(failureReason),
+      'placedAt': serializer.toJson<DateTime>(placedAt),
+    };
+  }
+
+  OrderRow copyWith({
+    String? id,
+    String? restaurantId,
+    int? itemCount,
+    int? totalMinorUnits,
+    String? currency,
+    String? status,
+    Value<String?> serverOrderId = const Value.absent(),
+    Value<String?> failureReason = const Value.absent(),
+    DateTime? placedAt,
+  }) => OrderRow(
+    id: id ?? this.id,
+    restaurantId: restaurantId ?? this.restaurantId,
+    itemCount: itemCount ?? this.itemCount,
+    totalMinorUnits: totalMinorUnits ?? this.totalMinorUnits,
+    currency: currency ?? this.currency,
+    status: status ?? this.status,
+    serverOrderId: serverOrderId.present
+        ? serverOrderId.value
+        : this.serverOrderId,
+    failureReason: failureReason.present
+        ? failureReason.value
+        : this.failureReason,
+    placedAt: placedAt ?? this.placedAt,
+  );
+  OrderRow copyWithCompanion(OrdersCompanion data) {
+    return OrderRow(
+      id: data.id.present ? data.id.value : this.id,
+      restaurantId: data.restaurantId.present
+          ? data.restaurantId.value
+          : this.restaurantId,
+      itemCount: data.itemCount.present ? data.itemCount.value : this.itemCount,
+      totalMinorUnits: data.totalMinorUnits.present
+          ? data.totalMinorUnits.value
+          : this.totalMinorUnits,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      status: data.status.present ? data.status.value : this.status,
+      serverOrderId: data.serverOrderId.present
+          ? data.serverOrderId.value
+          : this.serverOrderId,
+      failureReason: data.failureReason.present
+          ? data.failureReason.value
+          : this.failureReason,
+      placedAt: data.placedAt.present ? data.placedAt.value : this.placedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OrderRow(')
+          ..write('id: $id, ')
+          ..write('restaurantId: $restaurantId, ')
+          ..write('itemCount: $itemCount, ')
+          ..write('totalMinorUnits: $totalMinorUnits, ')
+          ..write('currency: $currency, ')
+          ..write('status: $status, ')
+          ..write('serverOrderId: $serverOrderId, ')
+          ..write('failureReason: $failureReason, ')
+          ..write('placedAt: $placedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    restaurantId,
+    itemCount,
+    totalMinorUnits,
+    currency,
+    status,
+    serverOrderId,
+    failureReason,
+    placedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OrderRow &&
+          other.id == this.id &&
+          other.restaurantId == this.restaurantId &&
+          other.itemCount == this.itemCount &&
+          other.totalMinorUnits == this.totalMinorUnits &&
+          other.currency == this.currency &&
+          other.status == this.status &&
+          other.serverOrderId == this.serverOrderId &&
+          other.failureReason == this.failureReason &&
+          other.placedAt == this.placedAt);
+}
+
+class OrdersCompanion extends UpdateCompanion<OrderRow> {
+  final Value<String> id;
+  final Value<String> restaurantId;
+  final Value<int> itemCount;
+  final Value<int> totalMinorUnits;
+  final Value<String> currency;
+  final Value<String> status;
+  final Value<String?> serverOrderId;
+  final Value<String?> failureReason;
+  final Value<DateTime> placedAt;
+  final Value<int> rowid;
+  const OrdersCompanion({
+    this.id = const Value.absent(),
+    this.restaurantId = const Value.absent(),
+    this.itemCount = const Value.absent(),
+    this.totalMinorUnits = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.status = const Value.absent(),
+    this.serverOrderId = const Value.absent(),
+    this.failureReason = const Value.absent(),
+    this.placedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OrdersCompanion.insert({
+    required String id,
+    required String restaurantId,
+    required int itemCount,
+    required int totalMinorUnits,
+    required String currency,
+    required String status,
+    this.serverOrderId = const Value.absent(),
+    this.failureReason = const Value.absent(),
+    required DateTime placedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       restaurantId = Value(restaurantId),
+       itemCount = Value(itemCount),
+       totalMinorUnits = Value(totalMinorUnits),
+       currency = Value(currency),
+       status = Value(status),
+       placedAt = Value(placedAt);
+  static Insertable<OrderRow> custom({
+    Expression<String>? id,
+    Expression<String>? restaurantId,
+    Expression<int>? itemCount,
+    Expression<int>? totalMinorUnits,
+    Expression<String>? currency,
+    Expression<String>? status,
+    Expression<String>? serverOrderId,
+    Expression<String>? failureReason,
+    Expression<DateTime>? placedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (restaurantId != null) 'restaurant_id': restaurantId,
+      if (itemCount != null) 'item_count': itemCount,
+      if (totalMinorUnits != null) 'total_minor_units': totalMinorUnits,
+      if (currency != null) 'currency': currency,
+      if (status != null) 'status': status,
+      if (serverOrderId != null) 'server_order_id': serverOrderId,
+      if (failureReason != null) 'failure_reason': failureReason,
+      if (placedAt != null) 'placed_at': placedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OrdersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? restaurantId,
+    Value<int>? itemCount,
+    Value<int>? totalMinorUnits,
+    Value<String>? currency,
+    Value<String>? status,
+    Value<String?>? serverOrderId,
+    Value<String?>? failureReason,
+    Value<DateTime>? placedAt,
+    Value<int>? rowid,
+  }) {
+    return OrdersCompanion(
+      id: id ?? this.id,
+      restaurantId: restaurantId ?? this.restaurantId,
+      itemCount: itemCount ?? this.itemCount,
+      totalMinorUnits: totalMinorUnits ?? this.totalMinorUnits,
+      currency: currency ?? this.currency,
+      status: status ?? this.status,
+      serverOrderId: serverOrderId ?? this.serverOrderId,
+      failureReason: failureReason ?? this.failureReason,
+      placedAt: placedAt ?? this.placedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (restaurantId.present) {
+      map['restaurant_id'] = Variable<String>(restaurantId.value);
+    }
+    if (itemCount.present) {
+      map['item_count'] = Variable<int>(itemCount.value);
+    }
+    if (totalMinorUnits.present) {
+      map['total_minor_units'] = Variable<int>(totalMinorUnits.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (serverOrderId.present) {
+      map['server_order_id'] = Variable<String>(serverOrderId.value);
+    }
+    if (failureReason.present) {
+      map['failure_reason'] = Variable<String>(failureReason.value);
+    }
+    if (placedAt.present) {
+      map['placed_at'] = Variable<DateTime>(placedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OrdersCompanion(')
+          ..write('id: $id, ')
+          ..write('restaurantId: $restaurantId, ')
+          ..write('itemCount: $itemCount, ')
+          ..write('totalMinorUnits: $totalMinorUnits, ')
+          ..write('currency: $currency, ')
+          ..write('status: $status, ')
+          ..write('serverOrderId: $serverOrderId, ')
+          ..write('failureReason: $failureReason, ')
+          ..write('placedAt: $placedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$CraveDatabase extends GeneratedDatabase {
   _$CraveDatabase(QueryExecutor e) : super(e);
   $CraveDatabaseManager get managers => $CraveDatabaseManager(this);
@@ -2643,6 +3250,7 @@ abstract class _$CraveDatabase extends GeneratedDatabase {
   late final $MenuItemsTable menuItems = $MenuItemsTable(this);
   late final $CartLinesTable cartLines = $CartLinesTable(this);
   late final $OutboxEntriesTable outboxEntries = $OutboxEntriesTable(this);
+  late final $OrdersTable orders = $OrdersTable(this);
   late final MenuDao menuDao = MenuDao(this as CraveDatabase);
   late final CartDao cartDao = CartDao(this as CraveDatabase);
   @override
@@ -2656,6 +3264,7 @@ abstract class _$CraveDatabase extends GeneratedDatabase {
     menuItems,
     cartLines,
     outboxEntries,
+    orders,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4252,6 +4861,291 @@ typedef $$OutboxEntriesTableProcessedTableManager =
       OutboxRow,
       PrefetchHooks Function()
     >;
+typedef $$OrdersTableCreateCompanionBuilder = OrdersCompanion Function({
+  required String id,
+  required String restaurantId,
+  required int itemCount,
+  required int totalMinorUnits,
+  required String currency,
+  required String status,
+  Value<String?> serverOrderId,
+  Value<String?> failureReason,
+  required DateTime placedAt,
+  Value<int> rowid,
+});
+typedef $$OrdersTableUpdateCompanionBuilder = OrdersCompanion Function({
+  Value<String> id,
+  Value<String> restaurantId,
+  Value<int> itemCount,
+  Value<int> totalMinorUnits,
+  Value<String> currency,
+  Value<String> status,
+  Value<String?> serverOrderId,
+  Value<String?> failureReason,
+  Value<DateTime> placedAt,
+  Value<int> rowid,
+});
+
+class $$OrdersTableFilterComposer
+    extends Composer<_$CraveDatabase, $OrdersTable> {
+  $$OrdersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get restaurantId => $composableBuilder(
+    column: $table.restaurantId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get itemCount => $composableBuilder(
+    column: $table.itemCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalMinorUnits => $composableBuilder(
+    column: $table.totalMinorUnits,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get serverOrderId => $composableBuilder(
+    column: $table.serverOrderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get failureReason => $composableBuilder(
+    column: $table.failureReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get placedAt => $composableBuilder(
+    column: $table.placedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OrdersTableOrderingComposer
+    extends Composer<_$CraveDatabase, $OrdersTable> {
+  $$OrdersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get restaurantId => $composableBuilder(
+    column: $table.restaurantId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get itemCount => $composableBuilder(
+    column: $table.itemCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalMinorUnits => $composableBuilder(
+    column: $table.totalMinorUnits,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get serverOrderId => $composableBuilder(
+    column: $table.serverOrderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get failureReason => $composableBuilder(
+    column: $table.failureReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get placedAt => $composableBuilder(
+    column: $table.placedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OrdersTableAnnotationComposer
+    extends Composer<_$CraveDatabase, $OrdersTable> {
+  $$OrdersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get restaurantId => $composableBuilder(
+    column: $table.restaurantId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get itemCount =>
+      $composableBuilder(column: $table.itemCount, builder: (column) => column);
+
+  GeneratedColumn<int> get totalMinorUnits => $composableBuilder(
+    column: $table.totalMinorUnits,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get serverOrderId => $composableBuilder(
+    column: $table.serverOrderId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get failureReason => $composableBuilder(
+    column: $table.failureReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get placedAt =>
+      $composableBuilder(column: $table.placedAt, builder: (column) => column);
+}
+
+class $$OrdersTableTableManager
+    extends
+        RootTableManager<
+          _$CraveDatabase,
+          $OrdersTable,
+          OrderRow,
+          $$OrdersTableFilterComposer,
+          $$OrdersTableOrderingComposer,
+          $$OrdersTableAnnotationComposer,
+          $$OrdersTableCreateCompanionBuilder,
+          $$OrdersTableUpdateCompanionBuilder,
+          (OrderRow, BaseReferences<_$CraveDatabase, $OrdersTable, OrderRow>),
+          OrderRow,
+          PrefetchHooks Function()
+        > {
+  $$OrdersTableTableManager(_$CraveDatabase db, $OrdersTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OrdersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OrdersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OrdersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> restaurantId = const Value.absent(),
+                Value<int> itemCount = const Value.absent(),
+                Value<int> totalMinorUnits = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> serverOrderId = const Value.absent(),
+                Value<String?> failureReason = const Value.absent(),
+                Value<DateTime> placedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OrdersCompanion(
+                id: id,
+                restaurantId: restaurantId,
+                itemCount: itemCount,
+                totalMinorUnits: totalMinorUnits,
+                currency: currency,
+                status: status,
+                serverOrderId: serverOrderId,
+                failureReason: failureReason,
+                placedAt: placedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String restaurantId,
+                required int itemCount,
+                required int totalMinorUnits,
+                required String currency,
+                required String status,
+                Value<String?> serverOrderId = const Value.absent(),
+                Value<String?> failureReason = const Value.absent(),
+                required DateTime placedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => OrdersCompanion.insert(
+                id: id,
+                restaurantId: restaurantId,
+                itemCount: itemCount,
+                totalMinorUnits: totalMinorUnits,
+                currency: currency,
+                status: status,
+                serverOrderId: serverOrderId,
+                failureReason: failureReason,
+                placedAt: placedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OrdersTable, OrderRow>(table),
+                  BaseReferences<_$CraveDatabase, $OrdersTable, OrderRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OrdersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$CraveDatabase,
+      $OrdersTable,
+      OrderRow,
+      $$OrdersTableFilterComposer,
+      $$OrdersTableOrderingComposer,
+      $$OrdersTableAnnotationComposer,
+      $$OrdersTableCreateCompanionBuilder,
+      $$OrdersTableUpdateCompanionBuilder,
+      (OrderRow, BaseReferences<_$CraveDatabase, $OrdersTable, OrderRow>),
+      OrderRow,
+      PrefetchHooks Function()
+    >;
 
 class $CraveDatabaseManager {
   final _$CraveDatabase _db;
@@ -4268,4 +5162,6 @@ class $CraveDatabaseManager {
       $$CartLinesTableTableManager(_db, _db.cartLines);
   $$OutboxEntriesTableTableManager get outboxEntries =>
       $$OutboxEntriesTableTableManager(_db, _db.outboxEntries);
+  $$OrdersTableTableManager get orders =>
+      $$OrdersTableTableManager(_db, _db.orders);
 }

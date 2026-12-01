@@ -1,7 +1,7 @@
 # Local store
 
 This package owns the customer app's on-device database: restaurant and menu
-data, the cart, and an outbox of requests waiting to be sent, stored with [drift](https://pub.dev/packages/drift) on SQLite, so screens
+data, the cart, placed orders, and an outbox of requests waiting to be sent, stored with [drift](https://pub.dev/packages/drift) on SQLite, so screens
 can render from local data and refresh it from the API. See
 [ADR 0010](../../../docs/adr/0010-local-database-with-drift.md) for why drift
 was chosen.
@@ -46,6 +46,13 @@ was chosen.
   `place_order`, with a JSON `payload` and a unique `idempotencyKey`. Write an
   entry in the same transaction as the local change it reports, so if the
   transaction fails, neither is kept.
+- **`Orders` table:** one row per order the user has placed, keyed by a UUID
+  made on the device. It stores the restaurant, the item count, the total in
+  minor units with its currency, a `status`, an optional `serverOrderId` and
+  `failureReason`, and `placedAt`. A database `CHECK` keeps `status` to
+  `pending`, `confirmed` or `failed`. The total is the cart's snapshot when
+  the order is placed, and the server's total replaces it when the order is
+  confirmed. It was added in schema version 4.
 - **`OutboxDao`:** reads and writes the outbox using the plain `OutboxEntry`
   and `NewOutboxEntry` classes, reading the time from the database's `now`.
   - `enqueue(entry)` adds an entry with a new v4 UUID as its idempotency key,

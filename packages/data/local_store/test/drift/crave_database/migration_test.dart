@@ -8,6 +8,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -134,6 +135,70 @@ void main() {
           ),
         ]);
         expect(await newDb.select(newDb.outboxEntries).get(), isEmpty);
+      },
+    );
+  });
+
+  test('migrating from v3 to v4 keeps cart lines and outbox entries and adds '
+      'an empty orders table', () async {
+    const oldCartLine = v3.CartLinesData(
+      id: 1,
+      restaurantId: 'r1',
+      itemId: 'i1',
+      name: 'Pad Thai',
+      unitPriceMinorUnits: 1299,
+      currency: 'USD',
+      quantity: 2,
+    );
+    const oldOutboxEntry = v3.OutboxEntriesData(
+      id: 1,
+      kind: 'place_order',
+      payload: '{"restaurantId":"r1"}',
+      idempotencyKey: '6f1c2a4e-9b7d-4e3a-8c51-2d0f7a9e4b13',
+      attempts: 2,
+      nextAttemptAt: 1700000060,
+      dead: 0,
+      lastError: 'NetworkFailure',
+      createdAt: 1700000000,
+    );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: CraveDatabase.new,
+      createItems: (batch, oldDb) {
+        batch
+          ..insert(oldDb.cartLines, oldCartLine)
+          ..insert(oldDb.outboxEntries, oldOutboxEntry);
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.cartLines).get(), [
+          const v4.CartLinesData(
+            id: 1,
+            restaurantId: 'r1',
+            itemId: 'i1',
+            name: 'Pad Thai',
+            unitPriceMinorUnits: 1299,
+            currency: 'USD',
+            quantity: 2,
+          ),
+        ]);
+        expect(await newDb.select(newDb.outboxEntries).get(), [
+          const v4.OutboxEntriesData(
+            id: 1,
+            kind: 'place_order',
+            payload: '{"restaurantId":"r1"}',
+            idempotencyKey: '6f1c2a4e-9b7d-4e3a-8c51-2d0f7a9e4b13',
+            attempts: 2,
+            nextAttemptAt: 1700000060,
+            dead: 0,
+            lastError: 'NetworkFailure',
+            createdAt: 1700000000,
+          ),
+        ]);
+        expect(await newDb.select(newDb.orders).get(), isEmpty);
       },
     );
   });
