@@ -4,7 +4,15 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { createCatalog } from "./catalog/catalog.js";
 import { loadConfig } from "./config.js";
+import { createIdempotencyStore } from "./orders/idempotency.js";
 import type { TokenVerifier } from "./token-verifier.js";
+
+// These tests do not place orders, so the order dependencies are unused.
+const orderDeps = {
+  idempotency: createIdempotencyStore({ now: () => new Date(0), ttlMs: 1 }),
+  now: () => new Date(0),
+  newId: () => "ord_unused",
+};
 
 const config = loadConfig({
   OIDC_ISSUER: "http://localhost:8081/realms/crave",
@@ -38,6 +46,7 @@ const tacoMenu = {
 };
 
 const app = createApp({
+  ...orderDeps,
   config,
   logger: pino({ level: "silent" }),
   tokenVerifier,
@@ -144,6 +153,7 @@ describe("menu caching", () => {
       ],
     };
     const otherApp = createApp({
+      ...orderDeps,
       config,
       logger: pino({ level: "silent" }),
       tokenVerifier,

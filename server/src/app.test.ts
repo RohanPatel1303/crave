@@ -7,8 +7,16 @@ import { z } from "zod";
 import { createApp } from "./app.js";
 import { createCatalog } from "./catalog/catalog.js";
 import { loadConfig } from "./config.js";
+import { createIdempotencyStore } from "./orders/idempotency.js";
 import { ApiError } from "./error.js";
 import type { TokenVerifier } from "./token-verifier.js";
+
+// These tests do not place orders, so the order dependencies are unused.
+const orderDeps = {
+  idempotency: createIdempotencyStore({ now: () => new Date(0), ttlMs: 1 }),
+  now: () => new Date(0),
+  newId: () => "ord_unused",
+};
 
 const logger = pino({ level: "silent" });
 const config = loadConfig({
@@ -24,7 +32,13 @@ const tokenVerifier: TokenVerifier = () =>
 
 describe("GET /health", () => {
   it("returns the health JSON without starting a listener", async () => {
-    const app = createApp({ config, logger, tokenVerifier, catalog });
+    const app = createApp({
+      config,
+      logger,
+      tokenVerifier,
+      catalog,
+      ...orderDeps,
+    });
 
     const response = await request(app).get("/health");
 
@@ -33,7 +47,13 @@ describe("GET /health", () => {
   });
 
   it("generates a request ID and returns it in the response header", async () => {
-    const app = createApp({ config, logger, tokenVerifier, catalog });
+    const app = createApp({
+      config,
+      logger,
+      tokenVerifier,
+      catalog,
+      ...orderDeps,
+    });
 
     const response = await request(app).get("/health");
 
@@ -42,7 +62,13 @@ describe("GET /health", () => {
   });
 
   it("reuses a reasonable incoming request ID", async () => {
-    const app = createApp({ config, logger, tokenVerifier, catalog });
+    const app = createApp({
+      config,
+      logger,
+      tokenVerifier,
+      catalog,
+      ...orderDeps,
+    });
 
     const response = await request(app)
       .get("/health")
@@ -52,7 +78,13 @@ describe("GET /health", () => {
   });
 
   it("replaces an invalid incoming request ID", async () => {
-    const app = createApp({ config, logger, tokenVerifier, catalog });
+    const app = createApp({
+      config,
+      logger,
+      tokenVerifier,
+      catalog,
+      ...orderDeps,
+    });
 
     const response = await request(app)
       .get("/health")
@@ -65,7 +97,13 @@ describe("GET /health", () => {
 
 describe("error responses", () => {
   it("returns a request-ID-bearing JSON envelope for unknown routes", async () => {
-    const app = createApp({ config, logger, tokenVerifier, catalog });
+    const app = createApp({
+      config,
+      logger,
+      tokenVerifier,
+      catalog,
+      ...orderDeps,
+    });
 
     const response = await request(app)
       .get("/missing")
@@ -157,6 +195,7 @@ function createErrorTestApp(testLogger: Logger = logger) {
   });
 
   return createApp({
+    ...orderDeps,
     config,
     logger: testLogger,
     tokenVerifier,

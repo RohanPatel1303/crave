@@ -151,9 +151,14 @@ response it returned, and keeps it for 48 hours. Within that time:
 
 - A repeat with the same key and the same body returns the first response
   and does not place another order. Clients can therefore resend a request
-  whose response was lost.
+  whose response was lost. This includes a `409` or `422` rejection, which is
+  returned again with the repeat's own `requestId`. A `400` is not stored, so
+  the key can still be used with a corrected body.
 - A repeat with the same key and a different body returns `409` with code
   `CONFLICT`.
+
+Bodies are compared after validation, with object keys sorted, so the same
+order with its fields in a different order counts as the same body.
 
 Generate a key once per order and send the same key on every attempt. See
 [ADR 0012](adr/0012-writes-through-an-outbox.md).
