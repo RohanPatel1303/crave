@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:api_client/src/api_menu.dart';
+import 'package:api_client/src/api_order.dart';
 import 'package:api_client/src/current_user.dart';
 import 'package:api_client/src/failure_mapping.dart';
 import 'package:api_client/src/revalidated.dart';
@@ -194,6 +196,37 @@ final class ApiClient {
     );
   }
 
+  /// Performs an authenticated POST that sends [body] as JSON, and decodes
+  /// the response into [T].
+  ///
+  /// [body] is encoded with `jsonEncode`, so it must be JSON-encodable, such
+  /// as a map or list. [headers] are sent with the request, but cannot
+  /// replace `Authorization` or `X-Request-Id`, which the client sets. Errors
+  /// map as they do for [get], and a 401 is refreshed and retried once with
+  /// the same body and headers. Neither [body] nor [headers] is logged.
+  Future<Result<T>> post<T>(
+    String path, {
+    required Object body,
+    required T Function(Object? json) decode,
+    Map<String, String> headers = const {},
+  }) {
+    return Result.guardAsync(
+      () async {
+        final response = await _dio.post<Object?>(
+          path,
+          data: jsonEncode(body),
+          options: Options(
+            headers: headers,
+            contentType: Headers.jsonContentType,
+          ),
+        );
+        return decode(response.data);
+      },
+      onError: (error, _) =>
+          error is DioException ? mapDioException(error) : null,
+    );
+  }
+
   /// Performs an authenticated conditional GET that sends [etag] as
   /// `If-None-Match` when it is not `null`.
   ///
@@ -247,6 +280,28 @@ final class ApiClient {
     '/restaurants/${Uri.encodeComponent(restaurantId)}/menu',
     etag: etag,
     decode: ApiMenu.fromJson,
+  );
+
+  /// Places an order at [restaurantId] for [lines].
+  ///
+  /// [idempotencyKey] is sent as the `Idempotency-Key` header. Send the same
+  /// key on every attempt at one order, so the server places it only once.
+  /// The server prices the order, so the result's prices come from its menu.
+  Future<Result<ApiOrder>> placeOrder({
+    required String idempotencyKey,
+    required String restaurantId,
+    required List<({String itemId, int quantity})> lines,
+  }) => post(
+    '/orders',
+    body: {
+      'restaurantId': restaurantId,
+      'lines': [
+        for (final line in lines)
+          {'itemId': line.itemId, 'quantity': line.quantity},
+      ],
+    },
+    headers: {'Idempotency-Key': idempotencyKey},
+    decode: ApiOrder.fromJson,
   );
 }
 

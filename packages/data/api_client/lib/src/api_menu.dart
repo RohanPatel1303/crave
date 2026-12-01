@@ -1,3 +1,4 @@
+import 'package:api_client/src/json_helpers.dart';
 import 'package:core/core.dart';
 import 'package:meta/meta.dart';
 
@@ -78,7 +79,7 @@ final class ApiMenu {
     }) {
       return ApiMenu(
         restaurantId: restaurantId,
-        currency: _currency(currency),
+        currency: checkCurrency(currency),
         categories: categories.map(ApiMenuCategory.fromJson).toList(),
       );
     }
@@ -101,7 +102,7 @@ final class ApiMenu {
       other is ApiMenu &&
           other.restaurantId == restaurantId &&
           other.currency == currency &&
-          _listEquals(other.categories, categories);
+          listEquals(other.categories, categories);
 
   @override
   int get hashCode =>
@@ -150,7 +151,7 @@ final class ApiMenuCategory {
       other is ApiMenuCategory &&
           other.id == id &&
           other.name == name &&
-          _listEquals(other.items, items);
+          listEquals(other.items, items);
 
   @override
   int get hashCode => Object.hash(id, name, Object.hashAll(items));
@@ -184,7 +185,7 @@ final class ApiMenuItem {
         id: id,
         name: name,
         description: description,
-        price: Money(minorUnits, currency: _currency(currency)),
+        price: Money(minorUnits, currency: checkCurrency(currency)),
         available: available,
       );
     }
@@ -219,21 +220,4 @@ final class ApiMenuItem {
 
   @override
   int get hashCode => Object.hash(id, name, description, price, available);
-}
-
-/// Returns [code] if [Money] accepts it as a currency, so a malformed code
-/// throws a FormatException like any other malformed field.
-String _currency(String code) {
-  if (!Money.isValidCurrency(code)) {
-    throw FormatException('Invalid currency code.', code);
-  }
-  return code;
-}
-
-bool _listEquals<T>(List<T> a, List<T> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

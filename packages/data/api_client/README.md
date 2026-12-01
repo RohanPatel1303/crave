@@ -29,7 +29,16 @@ final status = await client.get<String>(
 final currentUser = await client.me();
 final restaurants = await client.restaurants();
 final menu = await client.menu('taqueria-sol', etag: cachedEtag);
+final order = await client.placeOrder(
+  idempotencyKey: entry.idempotencyKey,
+  restaurantId: 'taqueria-sol',
+  lines: [(itemId: 'al-pastor', quantity: 2)],
+);
 ```
+
+`post(path, body:, headers:, decode:)` sends `body` as JSON. Its `headers`
+are sent too, but cannot replace `Authorization` or `X-Request-Id`. Errors
+map as they do for `get`.
 
 Every call returns `Result<T>`, so expected failures are returned rather than
 thrown.
@@ -41,9 +50,17 @@ thrown.
 | `me()` | `GET /me` | `CurrentUser` |
 | `restaurants()` | `GET /restaurants` | `List<ApiRestaurant>`, in the server's order |
 | `menu(restaurantId, etag:)` | `GET /restaurants/{restaurantId}/menu` | `Revalidated<ApiMenu>` |
+| `placeOrder(idempotencyKey:, restaurantId:, lines:)` | `POST /orders` | `ApiOrder` |
 
 `ApiMenu` holds `ApiMenuCategory` values, which hold `ApiMenuItem` values. An
-item's `price` is a core `Money`. The response shapes are documented in
+item's `price` is a core `Money`. `ApiOrder` holds `ApiOrderLine` values; its
+`total` and each line's `unitPrice` are `Money`, and `createdAt` is in UTC.
+Its `status` is a string, so a status added later does not break older app
+versions.
+
+`placeOrder` sends `idempotencyKey` as the `Idempotency-Key` header. Send the
+same key on every attempt at one order, including after a restart, so the
+server places it once. A `401` retry keeps the same key and body. The response shapes are documented in
 [docs/api.md](../../../docs/api.md).
 
 Each model's `fromJson` reads only the fields it needs, so the server can add

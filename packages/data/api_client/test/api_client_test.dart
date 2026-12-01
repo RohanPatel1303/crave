@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core/core.dart';
@@ -477,6 +478,342 @@ void main() {
         ]);
       },
     );
+  });
+
+  group('ApiClient post', () {
+    Object? decode(Object? json) => json;
+
+    test('sends the body as JSON and decodes the response', () async {
+      final client = _client(
+        respond: (_) => _jsonResponse({'id': 'x1'}, statusCode: 201),
+      );
+
+      final result = await client.apiClient.post<Object?>(
+        '/things',
+        body: {
+          'name': 'taco',
+          'tags': ['spicy'],
+          'count': 2,
+        },
+        decode: decode,
+      );
+
+      expect(result.valueOrNull, {'id': 'x1'});
+      final request = client.adapter.requests.single;
+      expect(request.method, 'POST');
+      expect(request.uri.path, '/things');
+      expect(request.contentType, startsWith('application/json'));
+      expect(jsonDecode(client.adapter.bodies.single!), {
+        'name': 'taco',
+        'tags': ['spicy'],
+        'count': 2,
+      });
+    });
+
+    test('sends the given headers', () async {
+      final client = _client(respond: (_) => _jsonResponse({}));
+
+      await client.apiClient.post<Object?>(
+        '/things',
+        body: const <String, Object?>{},
+        headers: {'Idempotency-Key': 'key-1', 'X-Extra': 'yes'},
+        decode: decode,
+      );
+
+      final headers = client.adapter.requests.single.headers;
+      expect(headers['Idempotency-Key'], 'key-1');
+      expect(headers['X-Extra'], 'yes');
+      expect(headers['Authorization'], 'Bearer test-token');
+    });
+
+    test(
+      'does not let headers replace Authorization or X-Request-Id',
+      () async {
+        final client = _client(
+          newRequestId: () => 'req-own',
+          respond: (_) => _jsonResponse({}),
+        );
+
+        await client.apiClient.post<Object?>(
+          '/things',
+          body: const <String, Object?>{},
+          headers: {'Authorization': 'Bearer other', 'X-Request-Id': 'theirs'},
+          decode: decode,
+        );
+
+        final headers = client.adapter.requests.single.headers;
+        expect(headers['Authorization'], 'Bearer test-token');
+        expect(headers['X-Request-Id'], 'req-own');
+      },
+    );
+
+    final errorCases =
+        <(String, Future<ResponseBody> Function(RequestOptions), Matcher)>[
+          (
+            '400 VALIDATION',
+            (_) => _jsonResponse({
+              'code': 'VALIDATION',
+              'message': 'm',
+            }, statusCode: 400),
+            isA<ValidationFailure>(),
+          ),
+          (
+            '409 CONFLICT',
+            (_) => _jsonResponse({
+              'code': 'CONFLICT',
+              'message': 'm',
+            }, statusCode: 409),
+            isA<ConflictFailure>().having(
+              (f) => f.statusCode,
+              'statusCode',
+              409,
+            ),
+          ),
+          (
+            '500 INTERNAL',
+            (_) => _jsonResponse({
+              'code': 'INTERNAL',
+              'message': 'm',
+            }, statusCode: 500),
+            isA<ServerFailure>().having((f) => f.statusCode, 'statusCode', 500),
+          ),
+          (
+            'a connection error',
+            (options) async => throw DioException.connectionError(
+              requestOptions: options,
+              reason: 'offline',
+            ),
+            isA<NetworkFailure>(),
+          ),
+        ];
+    for (final (name, respond, failure) in errorCases) {
+      test('maps $name as get does', () async {
+        final client = _client(respond: respond);
+        Future<Result<Object?>> call(Future<Result<Object?>> Function() f) =>
+            f();
+
+        final posted = await call(
+          () => client.apiClient.post<Object?>(
+            '/x',
+            body: const <String, Object?>{},
+            decode: decode,
+          ),
+        );
+        final got = await call(
+          () => client.apiClient.get<Object?>('/x', decode: decode),
+        );
+
+        expect(posted.failureOrNull, failure);
+        expect(got.failureOrNull.runtimeType, posted.failureOrNull.runtimeType);
+      });
+    }
+
+    test('gives UnexpectedFailure for a response it cannot decode', () async {
+      final client = _client(respond: (_) => _jsonResponse({'id': 1}));
+
+      final result = await client.apiClient.post<String>(
+        '/things',
+        body: const <String, Object?>{},
+        decode: (json) => throw const FormatException('bad'),
+      );
+
+      expect(result.failureOrNull, isA<UnexpectedFailure>());
+    });
+
+    test('gives UnexpectedFailure without sending a body that is not '
+        'JSON-encodable', () async {
+      final client = _client();
+
+      final result = await client.apiClient.post<Object?>(
+        '/things',
+        body: {'when': DateTime.utc(2026)},
+        decode: decode,
+      );
+
+      expect(result.failureOrNull, isA<UnexpectedFailure>());
+      expect(client.adapter.requests, isEmpty);
+    });
+
+    test('never logs headers or bodies, on success or failure', () async {
+      final lines = <String>[];
+      var status = 201;
+      final client = _client(
+        accessToken: () async => 'secret-token',
+        logger: ConsoleLogger(minLevel: LogLevel.debug, sink: lines.add),
+        newRequestId: () => 'req-post',
+        respond: (_) => _jsonResponse({
+          'code': 'VALIDATION',
+          'message': 'response-secret',
+        }, statusCode: status),
+      );
+
+      for (final code in [201, 422]) {
+        status = code;
+        await client.apiClient.post<Object?>(
+          '/orders',
+          body: {'address': 'body-secret'},
+          headers: {'Idempotency-Key': 'header-secret'},
+          decode: decode,
+        );
+      }
+
+      final log = lines.join('\n');
+      expect(log, contains('POST /orders 201'));
+      expect(log, contains('POST /orders ValidationFailure 422'));
+      expect(log, contains('req-post'));
+      for (final secret in [
+        'body-secret',
+        'header-secret',
+        'Idempotency-Key',
+        'response-secret',
+        'secret-token',
+        'Authorization',
+      ]) {
+        expect(log, isNot(contains(secret)));
+      }
+    });
+
+    test('a 401 is refreshed and retried once with the same body and '
+        'headers', () async {
+      var refreshCalls = 0;
+      final client = _client(
+        accessToken: () async => 'old-token',
+        refreshAccessToken: () async {
+          refreshCalls++;
+          return 'new-token';
+        },
+        respond: (options) =>
+            options.headers['Authorization'] == 'Bearer new-token'
+            ? _jsonResponse({'ok': true}, statusCode: 201)
+            : _unauthorized(),
+      );
+
+      final result = await client.apiClient.post<Object?>(
+        '/things',
+        body: {'n': 1},
+        headers: {'Idempotency-Key': 'key-1'},
+        decode: decode,
+      );
+
+      expect(result.valueOrNull, {'ok': true});
+      expect(refreshCalls, 1);
+      expect(client.adapter.requests, hasLength(2));
+      expect(client.adapter.sentHeaders.map((h) => h['Idempotency-Key']), [
+        'key-1',
+        'key-1',
+      ]);
+      expect(client.adapter.bodies.map((b) => jsonDecode(b!)), [
+        {'n': 1},
+        {'n': 1},
+      ]);
+    });
+  });
+
+  group('ApiClient placeOrder', () {
+    const key = '6f1c2a4e-9b7d-4e3a-8c51-2d0f7a9e4b13';
+    final orderJson = jsonDecode(
+      File('test/fixtures/order.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+
+    Future<Result<ApiOrder>> placeOrder(ApiClient client) => client.placeOrder(
+      idempotencyKey: key,
+      restaurantId: 'taqueria-sol',
+      lines: [
+        (itemId: 'al-pastor', quantity: 2),
+        (itemId: 'pollo', quantity: 1),
+      ],
+    );
+
+    test('posts the documented body with the Idempotency-Key header', () async {
+      final client = _client(
+        respond: (_) => _jsonResponse(orderJson, statusCode: 201),
+      );
+
+      await placeOrder(client.apiClient);
+
+      final request = client.adapter.requests.single;
+      expect(request.method, 'POST');
+      expect(request.uri.path, '/orders');
+      expect(request.headers['Idempotency-Key'], key);
+      expect(jsonDecode(client.adapter.bodies.single!), {
+        'restaurantId': 'taqueria-sol',
+        'lines': [
+          {'itemId': 'al-pastor', 'quantity': 2},
+          {'itemId': 'pollo', 'quantity': 1},
+        ],
+      });
+    });
+
+    test('a 201 parses into an ApiOrder', () async {
+      final client = _client(
+        respond: (_) => _jsonResponse(orderJson, statusCode: 201),
+      );
+
+      final result = await placeOrder(client.apiClient);
+
+      expect(result, Ok(ApiOrder.fromJson(orderJson)));
+      expect(result.valueOrNull?.total, Money(900, currency: 'USD'));
+    });
+
+    test('a 409 with code CONFLICT is a ConflictFailure', () async {
+      final client = _client(
+        respond: (_) => _jsonResponse({
+          'code': 'CONFLICT',
+          'message': 'Item "al-pastor" is sold out',
+          'requestId': 'r1',
+        }, statusCode: 409),
+      );
+
+      final result = await placeOrder(client.apiClient);
+
+      expect(
+        result.failureOrNull,
+        isA<ConflictFailure>().having((f) => f.statusCode, 'statusCode', 409),
+      );
+    });
+
+    test('a 422 is a ValidationFailure', () async {
+      final client = _client(
+        respond: (_) => _jsonResponse({
+          'code': 'VALIDATION',
+          'message': 'Unknown item "burrito"',
+          'requestId': 'r1',
+        }, statusCode: 422),
+      );
+
+      final result = await placeOrder(client.apiClient);
+
+      expect(result.failureOrNull, isA<ValidationFailure>());
+    });
+
+    test('a 401 is refreshed and retried once, with the same key', () async {
+      var refreshCalls = 0;
+      final client = _client(
+        accessToken: () async => 'old-token',
+        refreshAccessToken: () async {
+          refreshCalls++;
+          return 'new-token';
+        },
+        respond: (options) =>
+            options.headers['Authorization'] == 'Bearer new-token'
+            ? _jsonResponse(orderJson, statusCode: 201)
+            : _unauthorized(),
+      );
+
+      final result = await placeOrder(client.apiClient);
+
+      expect(result, Ok(ApiOrder.fromJson(orderJson)));
+      expect(refreshCalls, 1);
+      expect(client.adapter.sentHeaders.map((h) => h['Authorization']), [
+        'Bearer old-token',
+        'Bearer new-token',
+      ]);
+      expect(client.adapter.sentHeaders.map((h) => h['Idempotency-Key']), [
+        key,
+        key,
+      ]);
+      expect(client.adapter.bodies[1], client.adapter.bodies[0]);
+    });
   });
 }
 
