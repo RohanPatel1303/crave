@@ -1,15 +1,24 @@
+import { randomUUID } from "node:crypto";
 import { createRemoteJWKSet } from "jose";
 import pino from "pino";
 import { createApp } from "./app.js";
 import { createCatalog } from "./catalog/catalog.js";
 import { seed } from "./catalog/seed.js";
 import { loadConfig } from "./config.js";
+import { createIdempotencyStore } from "./orders/idempotency.js";
 import { createTokenVerifier } from "./token-verifier.js";
 
 async function startServer(): Promise<void> {
   const config = loadConfig(process.env);
   const logger = pino({ level: config.LOG_LEVEL });
   const catalog = createCatalog(seed);
+  const now = () => new Date();
+  // docs/api.md promises clients that keys are kept for 48 hours.
+  const idempotency = createIdempotencyStore({
+    now,
+    ttlMs: 48 * 60 * 60 * 1000,
+  });
+  const newId = () => `ord_${randomUUID().replaceAll("-", "")}`;
   const issuerBase = config.OIDC_ISSUER.endsWith("/")
     ? config.OIDC_ISSUER
     : `${config.OIDC_ISSUER}/`;
@@ -47,6 +56,9 @@ async function startServer(): Promise<void> {
     logger,
     tokenVerifier,
     catalog: catalog,
+    idempotency,
+    now,
+    newId,
   });
 
   app.listen(config.PORT, () => {

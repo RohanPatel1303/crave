@@ -6,8 +6,10 @@ import { requireAuth } from "./auth.js";
 import type { Catalog } from "./catalog/catalog.js";
 import type { Config } from "./config.js";
 import { errorHandler, notFoundHandler } from "./error.js";
+import type { IdempotencyStore } from "./orders/idempotency.js";
 import healthRoute from "./routes/health.js";
 import meRoute from "./routes/me.js";
+import { ordersRoute } from "./routes/orders.js";
 import { restaurantsRoute } from "./routes/restaurants.js";
 import type { TokenVerifier } from "./token-verifier.js";
 
@@ -16,6 +18,9 @@ type AppOptions = {
   logger: Logger;
   tokenVerifier: TokenVerifier;
   catalog: Catalog;
+  idempotency: IdempotencyStore;
+  now: () => Date;
+  newId: () => string;
   extraRoutes?: RequestHandler[];
 };
 
@@ -26,6 +31,9 @@ export function createApp({
   logger,
   tokenVerifier,
   catalog,
+  idempotency,
+  now,
+  newId,
   extraRoutes = [],
 }: AppOptions): Express {
   const app = express();
@@ -55,6 +63,7 @@ export function createApp({
   app.use(requireAuth(tokenVerifier));
   app.use(meRoute);
   app.use(restaurantsRoute(catalog));
+  app.use(ordersRoute({ catalog, idempotency, now, newId }));
   if (extraRoutes.length > 0) {
     app.use(...extraRoutes);
   }
