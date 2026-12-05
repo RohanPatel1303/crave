@@ -93,6 +93,10 @@ was chosen.
   - The delay before retry `n`, counting from 0, is a random whole number of
     seconds from 0 up to `min(maxDelay, baseDelay × 2ⁿ)`, which defaults to
     2 seconds doubling up to 5 minutes. Pass a seeded `Random` in tests.
+  - `onGiveUp(entry, reason)`, if given, is called after `markDead` on both
+    paths, `Rejected` and reaching `maxAttempts`, so the app can mark the
+    entry's local change failed, such as an order. If it throws, the error
+    is ignored: the entry stays dead and the drain goes on.
   - Calling `drain()` while a drain is running returns the running drain's
     future, so each entry is sent once.
   - Reasons become `lastError`, so they hold only the failure type and status

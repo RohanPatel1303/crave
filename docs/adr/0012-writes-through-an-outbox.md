@@ -205,6 +205,15 @@ How it works:
   few of those attempts, and while the phone is offline it uses none. The
   server keeps idempotency keys for at least 48 hours, far longer than this
   window.
+
+  Marking the entry dead is not enough on its own: the local change it
+  reports, such as an order, would stay pending forever. So the processor
+  takes an optional `onGiveUp(entry, reason)`, which it calls after
+  `markDead` on both paths to a dead entry, `Rejected` and reaching
+  `maxAttempts`. `di.dart` passes a callback that marks the order failed.
+  `onGiveUp` runs after `markDead`, not in the same transaction, so if it
+  throws, the processor ignores the error: the entry stays dead and the
+  drain goes on.
 - **Signed out.** Before returning `UnauthorizedFailure`, `ApiClient` has
   already refreshed once through `AuthSession.refresh()`.
   `SendOutcome` has no outcome that pauses the processor, so the sender
@@ -223,8 +232,14 @@ How it works:
   follow-up.
 - **The UI must show three states for a write:** pending (the entry is
   waiting), confirmed (the sender has written the server's response), and
-  failed (the entry is dead). A screen cannot treat a successful enqueue as a
-  placed order.
+  failed (the entry is dead, and `onGiveUp` has recorded the failure in the
+  local change). A screen cannot treat a successful enqueue as a placed
+  order.
+- **A failed `onGiveUp` leaves the local change pending.** The entry is
+  dead, so nothing calls `onGiveUp` for it again, and the order shows as
+  pending while `watchDead()` lists the entry. The callback should be one
+  small local write that is unlikely to fail. Revisit this, by calling
+  `markDead` and `onGiveUp` in one transaction, if that state is ever seen.
 - **Rejections arrive late.** The user may have left the screen, or closed
   the app, by the time the server rejects a write. Dead entries need a place
   in the UI that shows them on any later launch, with a way to fix or discard

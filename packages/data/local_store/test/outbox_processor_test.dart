@@ -42,14 +42,18 @@ void main() {
 
   void advance(Duration by) => now = now.add(by);
 
-  OutboxProcessor processor({int maxAttempts = 20, int seed = 1}) =>
-      OutboxProcessor(
-        outbox: dao,
-        send: sender.call,
-        now: () => now,
-        random: Random(seed),
-        maxAttempts: maxAttempts,
-      );
+  OutboxProcessor processor({
+    int maxAttempts = 20,
+    int seed = 1,
+    OutboxGiveUp? onGiveUp,
+  }) => OutboxProcessor(
+    outbox: dao,
+    send: sender.call,
+    now: () => now,
+    onGiveUp: onGiveUp,
+    random: Random(seed),
+    maxAttempts: maxAttempts,
+  );
 
   /// Reads the stored row for [kind], whether due, waiting or dead.
   Future<OutboxRow> stored(String kind) => (db.select(
@@ -317,6 +321,154 @@ void main() {
     final next = p.drain();
     expect(identical(next, failed), isFalse);
     await expectLater(next, throwsA(anything));
+  });
+
+  group('onGiveUp', () {
+    /// Records each call, with whether the entry was already dead in the
+    /// database when it ran.
+    late List<({String kind, String reason, bool deadWhenCalled})> gaveUp;
+
+    Future<void> recordGiveUp(OutboxEntry entry, String reason) async {
+      final row = await stored(entry.kind);
+      gaveUp.add((kind: entry.kind, reason: reason, deadWhenCalled: row.dead));
+    }
+
+    setUp(() => gaveUp = []);
+
+    test('is called after markDead when the entry is Rejected', () async {
+      await dao.enqueue(_order);
+      await dao.enqueue(_review);
+      final key = (await dao.nextDue())!.idempotencyKey;
+      final entries = <OutboxEntry>[];
+      sender.script.add(const Rejected('ValidationFailure 422'));
+
+      await processor(
+        onGiveUp: (entry, reason) async {
+          entries.add(entry);
+          await recordGiveUp(entry, reason);
+        },
+      ).drain();
+
+      expect(gaveUp, [
+        (
+          kind: 'place_order',
+          reason: 'ValidationFailure 422',
+          deadWhenCalled: true,
+        ),
+      ]);
+      expect(entries.single.idempotencyKey, key);
+      expect(entries.single.payload, _order.payload);
+      // The sent entry does not give up.
+      expect(sender.received.map((e) => e.kind), [
+        'place_order',
+        'post_review',
+      ]);
+    });
+
+    test('is called once, after markDead, when the entry reaches '
+        'maxAttempts', () async {
+      await dao.enqueue(_order);
+      final p = processor(maxAttempts: 3, onGiveUp: recordGiveUp);
+
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        sender.script.add(RetryLater('HTTP 503 #$attempt'));
+        await p.drain();
+        advance(const Duration(minutes: 5));
+      }
+      expect(gaveUp, isEmpty);
+
+      sender.script.add(const RetryLater('HTTP 503 #3'));
+      await p.drain();
+
+      expect(gaveUp, [
+        (kind: 'place_order', reason: 'HTTP 503 #3', deadWhenCalled: true),
+      ]);
+
+      advance(const Duration(minutes: 5));
+      await p.drain();
+      expect(gaveUp, hasLength(1));
+    });
+
+    test('is called when a send that throws reaches maxAttempts', () async {
+      await dao.enqueue(_order);
+      sender.script.add(StateError('Bearer secret-token'));
+
+      await processor(maxAttempts: 1, onGiveUp: recordGiveUp).drain();
+
+      expect(gaveUp, [
+        (
+          kind: 'place_order',
+          reason: 'send threw StateError',
+          deadWhenCalled: true,
+        ),
+      ]);
+    });
+
+    test('that throws after Rejected does not stop the drain', () async {
+      await dao.enqueue(_order);
+      await dao.enqueue(_review);
+      await dao.enqueue(_address);
+      sender.script.addAll([
+        const Rejected('ValidationFailure 422'),
+        const Rejected('ConflictFailure 409'),
+      ]);
+      final calls = <String>[];
+
+      await expectLater(
+        processor(
+          onGiveUp: (entry, reason) async {
+            calls.add(entry.kind);
+            throw StateError('could not mark the order failed');
+          },
+        ).drain(),
+        completes,
+      );
+
+      expect(calls, ['place_order', 'post_review']);
+      expect(sender.received.map((e) => e.kind), [
+        'place_order',
+        'post_review',
+        'save_address',
+      ]);
+      final dead = await dao.watchDead().first;
+      expect(dead.map((e) => e.kind), ['place_order', 'post_review']);
+      expect(await dao.watchPendingCount().first, 0);
+    });
+
+    test('that throws at maxAttempts leaves the entry dead and later drains '
+        'working', () async {
+      await dao.enqueue(_order);
+      await dao.enqueue(_review);
+      sender.script.add(const RetryLater('NetworkFailure'));
+      final p = processor(
+        maxAttempts: 1,
+        onGiveUp: (_, _) => Future.error(StateError('boom')),
+      );
+
+      await expectLater(p.drain(), completes);
+
+      final entry = await stored('place_order');
+      expect(entry.dead, isTrue);
+      expect(entry.lastError, 'NetworkFailure');
+
+      await p.drain();
+      expect(sender.received.map((e) => e.kind), [
+        'place_order',
+        'post_review',
+      ]);
+      expect(await dao.watchPendingCount().first, 0);
+    });
+
+    test('is not called for Sent or for a retry below maxAttempts', () async {
+      await dao.enqueue(_order);
+      await dao.enqueue(_review);
+      sender.script.addAll([const Sent(), const RetryLater('NetworkFailure')]);
+
+      await processor(onGiveUp: recordGiveUp).drain();
+
+      expect(sender.received, hasLength(2));
+      expect(gaveUp, isEmpty);
+    });
   });
 
   test('invalid settings are rejected', () {
