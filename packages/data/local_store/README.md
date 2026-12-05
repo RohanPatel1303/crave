@@ -53,6 +53,20 @@ was chosen.
   `pending`, `confirmed` or `failed`. The total is the cart's snapshot when
   the order is placed, and the server's total replaces it when the order is
   confirmed. It was added in schema version 4.
+- **`OrderDao`:** reads and writes orders using the plain `StoredOrder` class,
+  whose `status` is a `StoredOrderStatus`. It reads the time from the
+  database's `now`.
+  - `placeOrderFromCart()` turns the cart into a `pending` order in one
+    transaction. It saves the order with the cart's item count and total,
+    enqueues a `place_order` entry whose idempotency key is the order's ID and
+    whose payload is the `POST /orders` body, with item IDs and quantities
+    only, then clears the cart and returns the ID. If any step fails, nothing
+    is kept. It throws a `StateError` for an empty cart, or one that mixes
+    restaurants or currencies.
+  - `markConfirmed(id, serverOrderId:, totalMinorUnits:)` stores the server's
+    order ID and replaces the cart's total with the server's.
+    `markFailed(id, reason:)` stores why it failed.
+  - `watchOrders()` emits every order, newest first.
 - **`OutboxDao`:** reads and writes the outbox using the plain `OutboxEntry`
   and `NewOutboxEntry` classes, reading the time from the database's `now`.
   - `enqueue(entry)` adds an entry, due now. Its idempotency key is

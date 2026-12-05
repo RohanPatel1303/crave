@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:local_store/src/cart_dao.dart';
 import 'package:local_store/src/crave_database.steps.dart';
 import 'package:local_store/src/menu_dao.dart';
+import 'package:local_store/src/order_dao.dart';
 import 'package:local_store/src/outbox_dao.dart';
 import 'package:local_store/src/tables.dart';
 
@@ -34,6 +35,10 @@ class CraveDatabase extends _$CraveDatabase {
   /// It is built here rather than listed in `daos`, because it needs the
   /// clock.
   late final OutboxDao outboxDao = OutboxDao(this, now: _now);
+
+  /// The user's orders, built here like [outboxDao] because it needs the
+  /// clock.
+  late final OrderDao orderDao = OrderDao(this, now: _now);
 
   /// The current schema version. Bump it with a migration for every change.
   @override
