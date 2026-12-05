@@ -45,6 +45,14 @@ final class Rejected extends SendOutcome {
 /// entry is applied only once.
 typedef OutboxSender = Future<SendOutcome> Function(OutboxEntry entry);
 
+/// Called once an entry has been marked dead, with the [reason] stored as its
+/// `lastError`.
+///
+/// [entry] is the entry as it was read before the last attempt, so its
+/// `dead` and `lastError` are not yet updated. Use it to record the failure
+/// in the local change the entry reports, such as marking an order failed.
+typedef OutboxGiveUp = Future<void> Function(OutboxEntry entry, String reason);
+
 /// Sends due outbox entries one at a time, oldest first.
 ///
 /// It does not depend on `api_client`: the app passes a [OutboxSender] that
@@ -57,10 +65,15 @@ final class OutboxProcessor {
   /// backoff jitter; pass a seeded one in tests. The delay before retry `n`,
   /// counting from 0, is up to `min(maxDelay, baseDelay × 2ⁿ)`. An entry is
   /// marked dead after `maxAttempts` failed attempts.
+  ///
+  /// `onGiveUp` is called after an entry is marked dead, whether it was
+  /// [Rejected] or reached `maxAttempts`. If it throws, the error is ignored
+  /// and the drain goes on as if it had returned: the entry stays dead.
   OutboxProcessor({
     required this._outbox,
     required this._send,
     required this._now,
+    this._onGiveUp,
     Random? random,
     this._baseDelay = const Duration(seconds: 2),
     this._maxDelay = const Duration(minutes: 5),
@@ -80,6 +93,7 @@ final class OutboxProcessor {
   final OutboxDao _outbox;
   final OutboxSender _send;
   final DateTime Function() _now;
+  final OutboxGiveUp? _onGiveUp;
   final Random _random;
   final Duration _baseDelay;
   final Duration _maxDelay;
@@ -106,10 +120,10 @@ final class OutboxProcessor {
         case Sent():
           await _outbox.markSent(entry.id);
         case Rejected(:final reason):
-          await _outbox.markDead(entry.id, error: reason);
+          await _giveUp(entry, reason);
         case RetryLater(:final reason):
           if (entry.attempts + 1 >= _maxAttempts) {
-            await _outbox.markDead(entry.id, error: reason);
+            await _giveUp(entry, reason);
           } else {
             await _outbox.markRetry(
               entry.id,
@@ -119,6 +133,19 @@ final class OutboxProcessor {
           }
           return;
       }
+    }
+  }
+
+  Future<void> _giveUp(OutboxEntry entry, String reason) async {
+    await _outbox.markDead(entry.id, error: reason);
+    final onGiveUp = _onGiveUp;
+    if (onGiveUp == null) return;
+    try {
+      await onGiveUp(entry, reason);
+    } on Object {
+      // The entry is already dead, so a failing hook must not stop the
+      // drain or make it throw. There is no logger in this package, and the
+      // error could hold a token or a response body, so it is dropped.
     }
   }
 
