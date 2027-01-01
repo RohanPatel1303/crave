@@ -2,7 +2,9 @@
 
 This package owns the customer app's orders: placing one from the cart,
 sending it to the server, and showing whether it is pending, confirmed or
-failed. So far it holds `PlaceOrderSender`, which does the sending.
+failed. `OrdersRepository` places and reads the orders `local_store` keeps on
+the device, `OrdersBloc` holds them for a screen, and `PlaceOrderSender` sends
+them. It has no widgets yet.
 
 Orders are sent through the outbox in `local_store`, as
 [ADR 0012](../../../docs/adr/0012-writes-through-an-outbox.md) describes, so
@@ -30,6 +32,39 @@ connected through routes owned by the app, as
 [ADR 0005](../../../docs/adr/0005-layered-package-dependencies.md) describes.
 Run `dart run melos run deps:check` after changing this package's
 dependencies.
+
+## Model
+
+`Order` has `id`, `restaurantId`, `itemCount`, `total` as `Money`, `status`,
+`failureReason` and `placedAt`. It is immutable and compares by value.
+
+`OrderStatus` is `pending`, `confirmed` or `failed`. `total` is the cart's
+total until the order is confirmed, then the server's. `failureReason` is a
+failure type and status code, such as `ConflictFailure 409`, so screens should
+show their own text instead.
+
+## Repository
+
+`OrdersRepository` takes an `OrderDao` through its constructor.
+
+| Method | Effect |
+| --- | --- |
+| `watchOrders()` | Emits every order, newest first, and again after each change |
+| `placeOrderFromCart()` | Saves the cart as a pending order, queues it in the outbox, empties the cart, and returns the order's ID |
+
+`placeOrderFromCart` throws a `StateError` for an empty cart, so offer it only
+when the cart has items.
+
+## Bloc
+
+`OrdersBloc` takes an `OrdersRepository` through its constructor and emits an
+`OrdersState`. `loaded` is false until the database first emits, and `orders`
+is empty when there are none.
+
+`OrdersStarted` starts watching `watchOrders()`. A second `OrdersStarted`
+keeps the same subscription, and closing the bloc cancels it. The bloc does
+not place orders: the app calls `placeOrderFromCart()` itself, and the new
+order arrives through the stream.
 
 ## Sending an order
 
