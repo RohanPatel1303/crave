@@ -148,6 +148,43 @@ void main() {
     expect((await dao.nextDue())?.id, entry.id);
   });
 
+  test('nextAttemptAt is null when the outbox is empty', () async {
+    expect(await dao.nextAttemptAt(), isNull);
+  });
+
+  test('nextAttemptAt ignores dead entries', () async {
+    await dao.enqueue(_order);
+    final order = (await dao.nextDue())!;
+    await dao.markDead(order.id, error: 'HTTP 422');
+    expect(await dao.nextAttemptAt(), isNull);
+
+    advance(const Duration(seconds: 10));
+    await dao.enqueue(_review);
+
+    expect((await dao.nextAttemptAt())!.isAtSameMomentAs(now), isTrue);
+  });
+
+  test('nextAttemptAt is the earliest of several entries, whatever their '
+      'order', () async {
+    final start = now;
+    for (final seconds in [30, 10, 20]) {
+      await dao.enqueue(_order);
+      final entry = (await dao.nextDue())!;
+      await dao.markRetry(
+        entry.id,
+        nextAttemptAt: start.add(Duration(seconds: seconds)),
+        error: 'HTTP 503',
+      );
+    }
+
+    expect(
+      (await dao.nextAttemptAt())!.isAtSameMomentAs(
+        start.add(const Duration(seconds: 10)),
+      ),
+      isTrue,
+    );
+  });
+
   test('markRetry keeps the key the same, adds one to attempts and records '
       'the error', () async {
     await dao.enqueue(_order);

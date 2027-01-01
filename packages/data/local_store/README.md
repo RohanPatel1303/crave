@@ -74,6 +74,8 @@ was chosen.
     otherwise. A key already in the outbox throws a `SqliteException`.
   - `nextDue()` returns the oldest entry that is not dead and whose
     `nextAttemptAt` is at or before now, or `null`.
+  - `nextAttemptAt()` returns the earliest `nextAttemptAt` among entries that
+    are not dead, or `null` when there are none.
   - `markSent(id)` deletes the entry. `markRetry(id, nextAttemptAt:, error:)`
     keeps the key and adds 1 to `attempts` in SQL. `markDead(id, error:)`
     stops retries, so the entry is never due again.

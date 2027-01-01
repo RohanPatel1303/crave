@@ -53,6 +53,18 @@ class OutboxDao extends DatabaseAccessor<CraveDatabase> with _$OutboxDaoMixin {
     return row == null ? null : _entry(row);
   }
 
+  /// Returns the earliest time an entry that is not dead may be sent, or null
+  /// when there is none.
+  ///
+  /// The time is in the past when an entry is already due.
+  Future<DateTime?> nextAttemptAt() {
+    final earliest = outboxEntries.nextAttemptAt.min();
+    final query = selectOnly(outboxEntries)
+      ..addColumns([earliest])
+      ..where(outboxEntries.dead.equals(false));
+    return query.map((row) => row.read(earliest)).getSingle();
+  }
+
   /// Deletes the entry with [id] once the server has accepted it.
   Future<void> markSent(int id) async {
     await (delete(outboxEntries)..where((e) => e.id.equals(id))).go();
