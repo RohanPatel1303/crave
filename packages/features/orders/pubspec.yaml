@@ -1,0 +1,22 @@
+resolution: workspace
+publish_to: none
+name: orders_feature
+description: Order state for the Crave app.
+version: 1.0.0
+
+environment:
+  sdk: ^3.13.5
+  flutter: ">=3.0.0"
+
+dependencies:
+  api_client: ^1.0.0
+  bloc: ^9.2.1
+  core: ^1.0.0
+  design_system: ^0.1.0
+  flutter_bloc: ^9.1.1
+  local_store: ^1.0.0
+  meta: ^1.16.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
